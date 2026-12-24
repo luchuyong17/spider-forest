@@ -1,0 +1,12 @@
+{
+  "name": "spider-forest",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --format=esm --outfile=public/game.js",
+    "dev": "esbuild src/main.ts --bundle --format=esm --outfile=public/game.js --servedir=public",
+    "check": "tsx src/check.ts"
+  },
+  "devDependencies": { "@types/three": "0.188.0", "esbuild": "0.28.2", "tsx": "4.23.16", "typescript": "7.1.2" },
+  "dependencies": { "three": "0.188.0" }
+}
