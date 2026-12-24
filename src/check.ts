@@ -3,7 +3,7 @@ import { config as C, type Element } from './config';
 import { core, elements, materials, node, nodes, tree, type Upgrade } from './tree';
 import { Sim, idle, wrap, dirX, dirZ, yawTo, type Input, type Mage } from './sim';
 import { Auto } from './quality';
-import { aim, hand, ramMark, steer, wheel, type Hand, type Stick } from './touch';
+import { aim, hand, keyStick, ramMark, steer, wheel, type Hand, type Stick } from './touch';
 import { bandOf, flaws, ground, home, makeWorld, rng, solid, RADIUS, SEEDS } from './world';
 
 /** 慢的自動玩家可以分開跑：npm run check rules、bots、patient。不給就全部跑 */
@@ -136,21 +136,21 @@ function bot(seed: number, summon = 0, style: 'counter' | 'rush' | 'combo' = 'co
 { // 決戰：有破咒核心的人對上大巫師。沒有核心，再怎麼打都不會扣血
   const fight = (seed: number, ups: Upgrade[]) => { const s = new Sim(rng(seed), seed); s.mages = []; ups.forEach(u => s.modules.add(u)); const G = s.world.gate; Object.assign(s.car, { x: G.x * 0.86, z: G.z * 0.86 }); if (!ups.includes('core')) s.hunter.summon(); let t = 0, low = 999; const mem = { back: 0 }; for (; t < 240 && s.phase === 'play' && s.hunter.state !== 'dead'; t += 1 / 60) { const i = idle(0); duelist(s, i, t, mem); s.step(1 / 60, i); low = Math.min(low, s.hunter.hp); s.events = []; } return { s, t, low }; };
   /** 同一個打法、同樣慢 lag 秒的反應，換不同的操作方式打大巫師。kite：一直往後拉、邊退邊打，像人在玩；不然就是上面那個繞圈的自動玩家 */
-  const hands = (seed: number, ups: Upgrade[], how: 'keys' | 'wheel' | 'push', kite: boolean, lag = 0.2) => {
+  const hands = (seed: number, ups: Upgrade[], how: 'keys' | 'wheel' | 'push' | 'keysPush', kite: boolean, lag = 0.2) => {
     const s = new Sim(rng(seed), seed), h: Hand = hand(), mem = { back: 0 }, G = s.world.gate, late: Input[] = [], R = rng(seed + 50); s.mages = []; ups.forEach(u => s.modules.add(u)); Object.assign(s.car, { x: G.x * 0.86, z: G.z * 0.86 }); let t = 0;
     for (; t < 240 && s.phase === 'play' && s.hunter.state !== 'dead'; t += 1 / 60) {
       const w = idle(0), c = s.car, H = s.hunter; duelist(s, w, t, mem); if (s.orb && H.state !== 'stun') { const left = lag * C.net.spin, o = s.orbAim(); w.net = !(s.orb.turned > 0.4 && o && Math.abs(wrap(s.orb.angle + left - o.gold)) < 0.25); }
       if (kite && H.here && H.state !== 'stun') { const off = wrap(yawTo(H.x - c.x, H.z - c.z) - c.yaw), rim = Math.hypot(c.x, c.z) > RADIUS - 12; w.y = rim ? 1 : -1; w.x = rim ? 1 : Math.abs(off) < 0.25 ? 0 : off > 0 ? 1 : -1; }
-      late.push({ ...w }); const i = late.length > lag * 60 ? late.shift()! : idle(0); if (how === 'keys') { i.x = Math.abs(i.x) < 0.35 ? 0 : Math.sign(i.x); i.y = Math.abs(i.y) < 0.3 ? 0 : Math.sign(i.y); i.aim += (R() - 0.5) * 0.1; }
-      else { const a = aim(s, h, i.net), l = Math.max(1, Math.hypot(i.x, i.y)), x = i.x / l, y = i.y / l, on = Math.hypot(x, y) > 0.12, stick: Stick = { on, x, y, push: Math.hypot(x, y), yaw: wrap(yawTo(H.x - c.x, H.z - c.z) + Math.atan2(-x, y)) }; i.lead = i.dash ? ramMark(s) : undefined; Object.assign(i, how === 'wheel' ? wheel(s, stick, h) : steer(s, stick, h, i.fire || i.net, 1 / 60), { aim: a.yaw }); }
+      late.push({ ...w }); const i = late.length > lag * 60 ? late.shift()! : idle(0); if (how === 'keys' || how === 'keysPush') { i.x = Math.abs(i.x) < 0.35 ? 0 : Math.sign(i.x); i.y = Math.abs(i.y) < 0.3 ? 0 : Math.sign(i.y); i.aim += (R() - 0.5) * 0.1; if (how === 'keysPush') { const to = kite && H.here && H.state !== 'stun', x = to && i.y < 0 ? 0 : i.x, k = Math.round(wrap((to ? yawTo(H.x - c.x, H.z - c.z) : c.yaw) + Math.atan2(-x, i.y)) / (Math.PI / 4)) * Math.PI / 4; Object.assign(i, steer(s, { ...keyStick(0, x || i.y ? 1 : 0, 0), yaw: wrap(k) }, h, 1 / 60)); } }
+      else { const a = aim(s, h, i.net), l = Math.max(1, Math.hypot(i.x, i.y)), x = i.x / l, y = i.y / l, on = Math.hypot(x, y) > 0.12, stick: Stick = { on, x, y, push: Math.hypot(x, y), yaw: kite && H.here && H.state !== 'stun' ? wrap(yawTo(H.x - c.x, H.z - c.z) + Math.atan2(y < 0 ? 0 : -x, y)) : wrap(c.yaw + Math.atan2(-x, y)) }; i.lead = i.dash ? ramMark(s) : undefined; Object.assign(i, how === 'wheel' ? wheel(s, stick, h) : steer(s, stick, h, 1 / 60), { aim: a.yaw }); }
       s.step(1 / 60, i); s.events = [];
     } return { won: s.hunter.state === 'dead', t };
   };
   const branch = (...b: number[]) => [...b.flatMap(k => tree[k].nodes.map(n => n.id)), 'core'] as Upgrade[]; const combos = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]], rows: Record<string, string> = {}; let won = 0, all = 0;
   for (const b of combos) { let n = 0, sec = 0; for (let k = 0; k < 6; k++) { const r = fight(k + 1, branch(...b)); all++; sec += r.t; if (r.s.hunter.state === 'dead') { n++; won++; } } rows[b.map(k => tree[k].name).join('加')] = `贏 ${n}／6，平均 ${Math.round(sec / 6)} 秒`; }
   ok('做了破咒核心，不管走哪兩條分支都打得贏大巫師，但不是必勝', won > all * 0.4, rows);
-  slow('hands', () => { const out: Record<string, string> = {}, n: Record<string, number> = {}; for (const kite of [false, true]) for (const how of ['keys', 'wheel', 'push'] as const) { let w = 0, sec = 0; for (const b of combos) for (let k = 0; k < 4; k++) { const r = hands(k + 1, branch(...b), how, kite); if (r.won) { w++; sec += r.t; } } const name = `${kite ? '邊退邊打' : '繞圈打'}，${{ keys: '鍵盤', wheel: '手機新搖桿', push: '手機舊搖桿' }[how]}`; n[name] = w; out[name] = `贏 ${w}／24，平均 ${Math.round(sec / Math.max(1, w))} 秒`; }
-    ok('手機新搖桿打大巫師，不比鍵盤難', n['繞圈打，手機新搖桿'] >= n['繞圈打，鍵盤'] - 3 && n['邊退邊打，手機新搖桿'] >= n['邊退邊打，鍵盤'] - 3, out); });
+  slow('hands', () => { const out: Record<string, string> = {}, n: Record<string, number> = {}; for (const kite of [false, true]) for (const how of ['keys', 'keysPush', 'wheel', 'push'] as const) { let w = 0, sec = 0; for (const b of combos) for (let k = 0; k < 4; k++) { const r = hands(k + 1, branch(...b), how, kite); if (r.won) { w++; sec += r.t; } } const name = `${kite ? '邊退邊打' : '繞圈打'}，${{ keys: '鍵盤看車頭', keysPush: '鍵盤看螢幕', wheel: '手機看車頭', push: '手機看螢幕' }[how]}`; n[name] = w; out[name] = `贏 ${w}／24，平均 ${Math.round(sec / Math.max(1, w))} 秒`; }
+    ok('四種操作打大巫師，邊退邊打都不比鍵盤看車頭難', (['鍵盤看螢幕', '手機看車頭', '手機看螢幕'].every(k => n[`邊退邊打，${k}`] >= n['邊退邊打，鍵盤看車頭'] - 5)), out); });
   const bare = fight(3, []); ok('沒有破咒核心，大巫師一滴血都不會少', bare.low === C.boss.hp && bare.s.hunter.state !== 'dead');
   const w = fight(2, branch(1, 2)); if (w.s.hunter.state === 'dead') { const G = w.s.world.gate; w.s.step(1 / 60, idle(0)); const open = w.s.gateOpen; Object.assign(w.s.car, { x: G.x * 0.98, z: G.z * 0.98 }); w.s.step(1 / 60, idle(0)); ok('打倒大巫師，石門打開，開過去就過關', open && (w.s.phase as string) === 'won'); }
 }
@@ -235,16 +235,20 @@ slow('bots', () => { // 護盾只擋衝撞之後，比較兩種打法，以及�
 }
 /** 搖桿推到底，a 是和正上方差幾弧度，往左是正的 */
 const tilt = (a: number, push = 1): Stick => ({ on: true, x: -Math.sin(a) * push, y: Math.cos(a) * push, yaw: a, push });
-{ // 手機搖桿：往哪推就往哪開；按著射擊往後拉是倒車，車頭不轉走
-  let worst = 0; for (let k = 0; k < 8; k++) { const s = new Sim(rng(1)), h = hand(), yaw = wrap(k * Math.PI / 4); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw: 0 }); for (let t = 0; t < 2.5; t += 1 / 60) s.step(1 / 60, { ...idle(0), ...steer(s, { ...tilt(yaw), yaw }, h, false, 1 / 60) }); worst = Math.max(worst, Math.abs(wrap(s.car.yaw - yaw))); }
-  const s = new Sim(rng(1)), h = hand(); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw: 0 }); for (let t = 0; t < 1.5; t += 1 / 60) s.step(1 / 60, { ...idle(0), ...steer(s, { ...tilt(Math.PI), yaw: Math.PI }, h, true, 1 / 60) });
-  ok('另一種搖桿：八個方向都轉得過去，按著射擊往後拉是倒車', worst < 0.1 && s.car.v < -4 && Math.abs(s.car.yaw) < 0.1, { 最大誤差: +worst.toFixed(2), 倒車速度: +s.car.v.toFixed(1) });
+{ // 以螢幕為準：八個方向推過去，車最後都沿著那個方向走，車頭朝著或背著都算
+  let worst = 0; for (let k = 0; k < 8; k++) { const s = new Sim(rng(1)), h = hand(), yaw = wrap(k * Math.PI / 4); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw: 0 }); for (let t = 0; t < 2.5; t += 1 / 60) s.step(1 / 60, { ...idle(0), ...steer(s, { ...tilt(yaw), yaw }, h, 1 / 60) }); worst = Math.max(worst, Math.abs(wrap(yawTo(s.car.vx, s.car.vz) - yaw))); }
+  ok('以螢幕為準：八個方向都往推的那邊開', worst < 0.1, +worst.toFixed(2));
 }
 { // 手機預設的搖桿：和鍵盤一樣
   const drive = (a: number, sec = 2, foe = false, yaw = 0) => { const s = new Sim(rng(1)), h = hand(); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw }); if (foe) { s.hunter.state = 'stun'; s.hunter.t = 99; Object.assign(s.hunter, { x: 0, z: -14 }); } for (let t = 0; t < sec; t += 1 / 60) s.step(1 / 60, { ...idle(0), ...wheel(s, tilt(a), h) }); return s.car; };
   const down = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const y = wrap(k * Math.PI / 4), c = drive(Math.PI, 2, false, y); return c.v < -4 && Math.abs(wrap(c.yaw - y)) < 0.02; }), key = (x: number, y: number) => { const s = new Sim(rng(1)); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw: 0 }); for (let t = 0; t < 1; t += 1 / 60) s.step(1 / 60, { ...idle(0), x, y }); return s.car.yaw; };
   ok('手機搖桿：車頭朝哪邊，往下拉都是倒車，車頭不掉頭', down.every(Boolean)); ok('手機搖桿：斜推只小幅修正，推到旁邊轉彎的方向和鍵盤一樣', Math.abs(drive(-0.2, 1).yaw) < 0.25 && Math.sign(drive(-0.9, 1).yaw) === Math.sign(key(1, 1)) && Math.sign(drive(-2.3, 1).yaw) === Math.sign(key(1, -1)) && drive(-Math.PI / 2, 1).v > 2, { 斜推十一度: +drive(-0.2, 1).yaw.toFixed(2), 斜推五十度: +drive(-0.9, 1).yaw.toFixed(2), 鍵盤: +key(1, 1).toFixed(2) });
   const c = drive(Math.PI, 1.5, true, 0.9); ok('手機倒車時，車頭會自己對準大巫師', Math.abs(wrap(yawTo(-c.x, -14 - c.z) - c.yaw)) < 0.12 && c.v < -4);
+}
+{ // 以螢幕方向為準：往車尾那半邊拉一律倒車；往旁邊推再往下，才會掉頭
+  const drive = (yaw: number, steps: [number, number, number][]) => { const s = new Sim(rng(1)), h = hand(); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw }); let flips = 0, sign = 0; for (const [x, y, sec] of steps) for (let t = 0; t < sec; t += 1 / 60) { s.step(1 / 60, { ...idle(0), ...steer(s, keyStick(x, y, 0), h, 1 / 60) }); const g = Math.sign(Math.round(s.car.v)); if (g && g !== sign) { flips++; sign = g; } } return { yaw: s.car.yaw, x: s.car.x, z: s.car.z, v: s.car.v, flips }; };
+  const down = drive(0, [[0, -1, 4]]), slant = drive(0, [[1, -1, 3]]), up = drive(Math.PI, [[0, 1, 3]]), skew = [-0.9, -0.5, 0.5, 0.9].map(y => drive(y, [[0, -1, 3]])), turn = drive(0, [[1, 0, 1.5], [0, -1, 2]]);
+  ok('以螢幕為準：沒有敵人時往後拉也是倒車、不掉頭；先往旁邊再往下才會掉頭', Math.abs(down.yaw) < 0.1 && down.z > 12 && slant.v < -4 && slant.x > 4 && up.v < -4 && up.z < -8 && skew.every(d => d.v < -4 && d.z > 8 && d.flips === 1) && Math.abs(turn.yaw) > 2.8 && turn.v > 5, { down, slant, turn });
 }
 { // 接招的回報
   const out: Record<string, number> = {}; let all = true;

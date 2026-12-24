@@ -9,7 +9,7 @@ import { View } from './view';
 import * as snd from './audio';
 import { Auto, levels } from './quality';
 import { Meter } from './meter';
-import { Pad, hand, phrase, type Foe } from './touch';
+import { Pad, hand, keyStick, steer, phrase, type Foe } from './touch';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 interface Saved { paint?: number; zoom?: number; real?: boolean; muted?: boolean; seen?: Element[]; learned?: boolean; done?: Element[]; tips?: string[]; near?: number; push?: boolean; quality?: number; meter?: boolean }
@@ -45,7 +45,7 @@ function boot() {
   };
   const styles = () => document.querySelectorAll<HTMLElement>('[data-real]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.real === '1') === view.real))); document.querySelectorAll<HTMLElement>('[data-real]').forEach(b => b.addEventListener('click', () => setStyle(b.dataset.real === '1'))); styles();
   const zoom = $<HTMLInputElement>('zoom'), setZoom = (v: number) => { view.zoom = Math.max(34, Math.min(78, v)); zoom.value = String(view.zoom); saved[touch ? 'near' : 'zoom'] = view.zoom; save(); }; setZoom((touch ? saved.near : saved.zoom) ?? (touch ? 54 : 56)); zoom.addEventListener('input', () => setZoom(Number(zoom.value)));
-  const setStick = (push: boolean) => { pad.wheel = !push; saved.push = push; save(); document.querySelectorAll<HTMLElement>('[data-push]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.push === '1') === push))); }; document.querySelectorAll<HTMLElement>('[data-push]').forEach(b => b.addEventListener('click', () => setStick(b.dataset.push === '1'))); setStick(!!saved.push);
+  const setStick = (push: boolean) => { pad.wheel = !push; saved.push = push; save(); $('how-keys').textContent = push ? '往畫面上下左右開。往車尾那邊是倒車，車頭不掉頭；想掉頭就先往旁邊開' : '前進、煞車和倒車，A、D 是方向盤，車有在動才會轉'; $('how-stick').textContent = push ? '按住左半邊就有搖桿：往畫面哪邊推，車就往那邊開。往車尾那邊拉是倒車，車頭不掉頭；想掉頭就先往旁邊推。推一半是慢慢開，比較安靜' : '按住左半邊就有搖桿：上是前進，下是倒車，左右是方向盤，都以車頭為準。推一半是慢慢開，比較安靜'; document.querySelectorAll<HTMLElement>('[data-push]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.push === '1') === push))); }; document.querySelectorAll<HTMLElement>('[data-push]').forEach(b => b.addEventListener('click', () => setStick(b.dataset.push === '1'))); setStick(!!saved.push);
   // 畫質：quality 是 undefined 就自動，不然固定用玩家選的那一級
   let auto = new Auto(top, phone ? 30 : 23), changed = false; const now = () => saved.quality ?? auto.level, refit = () => { const q = steps[now()]; changed = true; view.quality(q); view.resize(Math.min(devicePixelRatio, q.scale)); };
   const setQuality = (n?: number) => { saved.quality = n; save(); if (n === undefined) auto = new Auto(top, phone ? 30 : 23); refit(); document.querySelectorAll<HTMLElement>('[data-q]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === String(n ?? 'auto')))); }; document.querySelectorAll<HTMLElement>('[data-q]').forEach(b => b.addEventListener('click', () => setQuality(b.dataset.q === 'auto' ? undefined : Number(b.dataset.q)))); setQuality(saved.quality);
@@ -122,7 +122,8 @@ function boot() {
     if (touch) { const i = pad.read(sim, h, view.yaw, dt); foe = i.foe; view.lookAt(sim, i.aim, foe); return i; }
     const k = (...c: string[]) => c.some(x => keys.has(x)) ? 1 : 0;
     view.yaw += (k('KeyZ') - k('KeyC')) * 1.6 * dt; // Z、C 轉動鏡頭
-    const i: Input = { ...idle(view.point(sim)), x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), y: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), fire: mouse.l, net: mouse.r, crouch: !!k('ShiftLeft', 'ShiftRight'), dash }; dash = false; return i;
+    const kx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), ky = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
+    const i: Input = { ...idle(view.point(sim)), ...(saved.push ? steer(sim, keyStick(kx, ky, view.yaw), h, dt) : { x: kx, y: ky }), fire: mouse.l, net: mouse.r, crouch: !!k('ShiftLeft', 'ShiftRight'), dash }; dash = false; return i;
   }
 
   // ---------- 介面 ----------
