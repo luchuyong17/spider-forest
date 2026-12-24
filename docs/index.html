@@ -131,10 +131,11 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
   <p>你是這裡唯一的機械師，他們在獵捕你。打倒魔法師會掉材料，帶回領地就能換成車子的升級，把任兩條分支做到底，再做出破咒核心，就能到石門前打贏大巫師，離開這片森林。越往深處，魔法師越強，掉的材料也越多。開槍、衝撞、身上的材料都會留下動靜，動靜滿了，大巫師就會來。有破咒核心之前，你只能躲或逃。</p>
   <div><button id="go" class="main">開始</button></div>
   <form id="seed-form"><label for="seed">森林編號：每局都會換，輸入舊的就能重玩同一片</label><div class="row"><input id="seed" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"><button>長出這片</button><button type="button" id="reroll">換一片</button></div></form>
-  <dl class="keys fingers"><dt>左手</dt><dd>按住左半邊就有搖桿：上是前進，下是倒車，左右是方向盤，都以車頭為準。推一半是慢慢開，比較安靜</dd><dt>射擊</dt><dd>按住連射，自動瞄準車頭前方 120 度裡的人。往下拉搖桿就能邊退邊打，車頭會對著敵人</dd><dt>接招</dt><dd>按住接住飛來的魔法，會自動轉向它。火球繞到金色那段時放開，就射回去</dd><dt>衝刺</dt><dd>閃招。接到招、車頭燒紅時，對著人按就是充能衝撞</dd><dt>壓低</dt><dd>按一下壓低，再按一下恢復。停住會展開鏡面迷彩，繞到背後開槍最痛</dd></dl>
+  <dl class="keys fingers"><dt>左手</dt><dd id="how-stick"></dd><dt>射擊</dt><dd>按住連射，自動瞄準車頭前方 120 度裡的人。往後拉搖桿就能邊退邊打，車頭會對著敵人</dd><dt>接招</dt><dd>按住接住飛來的魔法，會自動轉向它。火球繞到金色那段時放開，就射回去</dd><dt>衝刺</dt><dd>閃招。接到招、車頭燒紅時，對著人按就是充能衝撞</dd><dt>壓低</dt><dd>按一下壓低，再按一下恢復。停住會展開鏡面迷彩，繞到背後開槍最痛</dd></dl>
   <dl class="keys typed">
-    <dt>W、S</dt><dd>前進、煞車和倒車</dd><dt>A、D</dt><dd>方向盤，車有在動才會轉</dd><dt>滑鼠</dt><dd>瞄準，滾輪拉近拉遠</dd><dt>左鍵</dt><dd>機槍，只能射車頭前方 120 度，從背後偷襲最痛</dd><dt>右鍵</dt><dd>反制所有魔法，一次只能接一招。接到會補能量，下一次衝撞更痛、車也不受損。按住時車速減半</dd><dt>Shift 按住</dt><dd>壓低，看見視線範圍。停住會展開鏡面迷彩</dd><dt>空白鍵</dt><dd>衝刺閃招，可以連衝三次。也能撞飛魔法師，但車會受損、很吵</dd><dt>E</dt><dd>在領地裡打開工作台</dd><dt>Z、C</dt><dd>轉動鏡頭</dd>
+    <dt>WASD</dt><dd id="how-keys"></dd><dt>滑鼠</dt><dd>瞄準，滾輪拉近拉遠</dd><dt>左鍵</dt><dd>機槍，只能射車頭前方 120 度，從背後偷襲最痛</dd><dt>右鍵</dt><dd>反制所有魔法，一次只能接一招。接到會補能量，下一次衝撞更痛、車也不受損。按住時車速減半</dd><dt>Shift 按住</dt><dd>壓低，看見視線範圍。停住會展開鏡面迷彩</dd><dt>空白鍵</dt><dd>衝刺閃招，可以連衝三次。也能撞飛魔法師，但車會受損、很吵</dd><dt>E</dt><dd>在領地裡打開工作台</dd><dt>Z、C</dt><dd>轉動鏡頭</dd>
   </dl>
+  <div class="row" role="group" aria-label="開車方向"><button data-push="0">方向看車頭</button><button data-push="1">方向看螢幕</button></div>
   <div class="row" role="group" aria-label="畫面風格"><button data-real="0">像素版</button><button data-real="1">寫實版</button></div>
   <div class="row paints" role="group" aria-label="塗裝"></div>
 </section>
@@ -142,7 +143,7 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
   <h2>暫停</h2><div class="row"><button id="resume" class="main">繼續</button></div>
   <div class="row" role="group" aria-label="畫面風格"><button data-real="0">像素版</button><button data-real="1">寫實版</button></div>
   <div class="row paints" role="group" aria-label="塗裝"></div>
-  <div class="row fingers" role="group" aria-label="搖桿開法"><button data-push="0">搖桿像方向盤</button><button data-push="1">搖桿往哪推就往哪開</button></div>
+  <div class="row" role="group" aria-label="開車方向"><button data-push="0">方向看車頭</button><button data-push="1">方向看螢幕</button></div>
   <label for="zoom">鏡頭遠近<input id="zoom" type="range" min="34" max="78" step="1"></label>
   <div class="row" role="group" aria-label="畫質"><button data-q="auto">畫質自動</button><button data-q="1">低</button><button data-q="2">中</button><button data-q="3">高</button></div>
   <div class="row"><button id="mute">關掉聲音</button><button id="meter-go">打開效能顯示</button></div>

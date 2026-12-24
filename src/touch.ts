@@ -26,16 +26,19 @@ function facing(sim: Sim): number | null {
   return l[0]?.off ?? null;
 }
 
-/** 另一種開法（暫停畫面可以選）：往哪推，車就轉過去往那裡開。車子照樣要有在動才轉得了彎，所以重量感和電腦版一樣。
- *  按著射擊或接招時往後拉是倒車：車頭留著對敵人，機槍才打得到。 */
-export function steer(sim: Sim, s: Stick, h: Hand, facing: boolean, dt: number): { x: number; y: number } {
+/** 以螢幕方向為準的開法（可以選，電腦和手機共用）：往畫面哪邊推，車就往那邊開。車子照樣要有在動才轉得了彎，所以重量感一樣。
+ *  車只能沿著車身前後走：往車頭那半邊推是前進、邊開邊轉過去；往車尾那半邊拉一律倒車，車頭不掉頭，不管面前有沒有敵人。
+ *  想掉頭就先往旁邊推，車頭轉過去之後再往下。 */
+export function steer(sim: Sim, s: Stick, h: Hand, dt: number): { x: number; y: number } {
   const c = sim.car; if (!s.on || s.push < 0.12) { h.back = false; h.stuck = h.free = 0; return { x: 0, y: 0 }; }
-  const off = wrap(s.yaw - c.yaw), wide = Math.abs(off); h.back = facing && wide > (h.back ? 1.5 : 2);
+  const off = wrap(s.yaw - c.yaw), wide = Math.abs(off); h.back = wide > (h.back ? 1.4 : 1.85); // 兩個門檻不同，剛好在正側邊時才不會忽前忽後
   if (h.free > 0) { h.free -= dt; return { x: off > 0 ? 1 : -1, y: -1 }; } // 卡住了：先倒一點車，同時把車頭轉過去
   if (h.back) { const tail = wrap(off + Math.PI); return { x: clamp(tail * 2, -1, 1), y: -s.push }; }
   h.stuck = Math.abs(c.v) < 1 && s.push > 0.5 && !c.net && c.dash <= 0 ? h.stuck + dt : 0; if (h.stuck > 0.9) { h.stuck = 0; h.free = 0.7; }
   return { x: clamp(-off * 2.4, -1, 1), y: wide > 1.2 ? Math.min(s.push, 0.8) : s.push };
 }
+/** 鍵盤的四個方向也當成搖桿推到底。camera 是鏡頭朝哪邊 */
+export const keyStick = (x: number, y: number, camera: number): Stick => ({ on: !!(x || y), x, y, push: x || y ? 1 : 0, yaw: wrap(camera + Math.atan2(-x, y)) });
 
 /** 玩家現在看得到、也打得到的對象。藏在暗處的人不會因為自動瞄準而露餡 */
 export function targets(sim: Sim): Foe[] {
@@ -71,7 +74,7 @@ export const phrase = (t: string) => words.reduce((s, [a, b]) => s.replace(a, b)
 
 /** 畫面上的搖桿和按鈕。point 把手指的位置換成遊戲畫面裡的座標（直拿時畫面是轉過來的） */
 export class Pad {
-  /** true：上下左右以車頭為準，和鍵盤一樣。false：往哪推就往哪開 */
+  /** true：上下左右以車頭為準，和鍵盤一樣。false：以螢幕方向為準 */
   wheel = true; fire = false; net = false; crouch = false; private dashed = false; private stickId: number | null = null; private at = { x: 0, y: 0 }; private held = new Map<string, number>(); private knob: HTMLElement; private base: HTMLElement; private vec = { x: 0, y: 0 };
   constructor(private root: HTMLElement, private point: (e: PointerEvent) => { x: number; y: number }) {
     const q = (id: string) => root.querySelector<HTMLElement>('#' + id)!; this.base = q('stick'); this.knob = q('knob');
@@ -96,6 +99,6 @@ export class Pad {
   read(sim: Sim, h: Hand, camera: number, dt: number): Input & { foe: Foe | null } {
     const a = aim(sim, h, this.net), dash = this.dashed; this.dashed = false; if (dash) this.crouch = false;
     const s = this.stick(camera);
-    return { ...(this.wheel ? wheel(sim, s, h) : steer(sim, s, h, this.fire || this.net, dt)), aim: a.yaw, fire: this.fire, net: this.net, crouch: this.crouch, dash, lead: dash ? ramMark(sim) : undefined, foe: a.foe };
+    return { ...(this.wheel ? wheel(sim, s, h) : steer(sim, s, h, dt)), aim: a.yaw, fire: this.fire, net: this.net, crouch: this.crouch, dash, lead: dash ? ramMark(sim) : undefined, foe: a.foe };
   }
 }
