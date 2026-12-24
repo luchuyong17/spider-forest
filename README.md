@@ -1,5 +1,7 @@
 # 蜘蛛車森林：原型
 
+**直接玩：** https://luchuyong17.github.io/spider-forest/ （電腦、手機都可以）
+
 目的：確認「你是被獵的那個人」好不好玩：打倒小魔法師拿材料，帶回領地換升級，路上要控制動靜，打不贏的大巫師來了就躲或逃。村莊留到之後。
 
 大巫師的流程在 `src/hunter.ts` 開頭有說明。之後要加劇情點，在觸發的地方呼叫 `sim.hunter.summon(x, z)` 就會走同一套流程。調難度改 `config.ts` 的 `stir`（每件事多吵）和 `hunter`（速度、視距、找多久）。
@@ -53,3 +55,6 @@
 
 ## 在自己電腦跑
 需要 Node.js。先 `npm install`，再 `npm run dev`（開發）、`npm run build`（建置）、`npm run check`（測規則，加上 rules、bots 或 patient 可以只跑其中一段）。
+
+## 更新給朋友玩的網頁
+`docs/` 裡是建置好的網頁，GitHub Pages 會把它放到上面的網址。改完遊戲後執行 `npm run pages` 重新產生，再把 `docs/` 一起上傳。不要直接改 `docs/` 裡的檔案。

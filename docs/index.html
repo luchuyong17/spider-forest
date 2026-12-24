@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>蜘蛛車森林</title>
+<meta name="claude:search" content="A top-down 3D browser game for keyboard and mouse or phone touch controls. The player drives an eight-legged wheeled spider truck with springy suspension over the hills of a dark misty glowing forest, in a pixel-textured or a realistic look, hides behind trees and ferns, takes elemental materials from defeated wizards back to a hidden home base to build truck upgrades on a tech tree, breaks magic shields with charged rams, is hunted by an unbeatable great wizard who arrives when the player makes too much noise, sneaks up on patrolling wizards using their visible sight cones, turns nearly invisible with mirror-like digital camouflage, and counters wizards by catching fireballs and slinging them back, smashing boulders, bracing against tornadoes, and absorbing lightning. Similar to stealth action and vehicle combat games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f3efe2;--deep:#0f1a18;--red:#d8432a;--gold:#ffd24a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#2a3a37;color:var(--ink);font:500 16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}.playing #stage{cursor:none}
+#load{position:fixed;inset:0;background:#0c1614;display:grid;place-items:center;padding:24px;font-size:20px;z-index:9;text-align:center}
+#hud,#tags,#floats{position:fixed;inset:0;pointer-events:none}
+button{font:inherit;font-weight:700;color:var(--ink);background:#ffffff1c;border:0;min-height:44px;padding:8px 16px;cursor:pointer}
+button:hover{background:#ffffff33}button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+.main{background:var(--red);font-size:20px;font-weight:900;padding:12px 36px}.main:hover{background:#ec5638}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.sheet{position:fixed;overflow:auto;display:flex;flex-direction:column;gap:18px}
+#title{inset:0 auto 0 0;width:min(480px,100%);padding:clamp(20px,5vh,56px) clamp(20px,4vw,56px);background:linear-gradient(90deg,#0c1614f2 60%,#0c161400);justify-content:safe center}
+h1{font-size:clamp(38px,5vw,52px);line-height:1.05;font-weight:900;margin:0}h2{font-size:32px;line-height:1.1;font-weight:900;margin:0}p{margin:0;max-width:34em}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:0;font-size:15px}.keys dt{font-weight:900;color:var(--gold)}.keys dd,.score dd{margin:0}
+#pause,#dead,#won{inset:0;margin:auto;width:min(520px,calc(100% - 32px));height:max-content;max-height:calc(100% - 32px);background:#0c1614f0;padding:28px 32px}
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;margin:0}.score dd{font-weight:700}
+#seed{font:inherit;font-weight:700;color:var(--ink);background:#ffffff12;border:0;border-bottom:2px solid #ffffff66;width:5.5em;min-height:44px;padding:8px 12px;font-variant-numeric:tabular-nums}#seed-form{display:grid;gap:6px}
+label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color:var(--red)}
+#bars{position:absolute;left:20px;bottom:20px;width:min(270px,40vw);display:grid;gap:6px;font-size:14px;font-weight:700;text-shadow:0 1px 3px #000}
+#bars div{display:grid;grid-template-columns:3.2em minmax(0,1fr);align-items:center;gap:8px}#bars i{height:12px;background:#0009;display:block;overflow:hidden}#bars u{display:block;height:100%;transform-origin:left;background:var(--c)}
+#bars .cells{position:relative}#bars .cells::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0000 calc(33.3% - 2px),#0c1614 0 calc(33.3% + 1px),#0000 0 calc(66.6% - 2px),#0c1614 0 calc(66.6% + 1px),#0000 0)}
+#bars .hot u{background:#ff3a1c}#b-en.over{background:#d9a8ff}
+#acts{position:absolute;right:20px;bottom:20px;display:grid;grid-template-columns:auto auto;gap:3px 10px;font-size:14px;text-shadow:0 1px 3px #000}#acts div{display:contents}#acts b{text-align:right;color:var(--gold)}#acts .off>*{opacity:.38}
+#radar{position:absolute;right:20px;top:20px;width:150px;height:150px}#left{position:absolute;left:20px;top:18px;font-size:20px;font-weight:900;text-shadow:0 1px 4px #000}
+#stir{position:absolute;left:50%;top:18px;transform:translateX(-50%);width:min(300px,34vw);display:grid;gap:5px;text-align:center;font-size:16px;font-weight:700;text-shadow:0 1px 4px #000;--c:#cfe0d8}#stir i{height:8px;background:#0009;display:block}#stir u{display:block;height:100%;background:var(--c);transform-origin:left}#stir.calm{--c:#7fe0a0;color:#bff5cf}#stir.fast{--c:#7ff6ff;color:#c9fbff}#stir.fast u{animation:sink .5s infinite alternate}@keyframes sink{to{opacity:.55}}#stir.loud{--c:#ffb45a}#stir.near{--c:#fff6e0;font-size:20px;font-weight:900}#stir.hunt{--c:#ff5a32;color:#ff8a66;font-size:22px;font-weight:900}
+#gear p{margin:0;max-width:260px;font-size:14px;line-height:1.5;color:#cfdcd4}
+#tags strong.open{background:#ffd24a;color:#0c1614}
+#boss{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:3px;text-shadow:0 1px 3px #000}#boss b{background:#fff6e0;color:#0c1614;font-weight:900;font-size:17px;line-height:1;padding:5px 7px;text-shadow:none}#boss i{width:84px;height:6px;background:#000a}#boss u{display:block;height:100%;background:var(--gold);transform-origin:left}#boss em{font-style:normal;font-size:14px;font-weight:700;line-height:1}
+#cross.off{opacity:.5}
+#cross{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px;background:linear-gradient(#fff,#fff) 50% 0/2px 8px,linear-gradient(#fff,#fff) 50% 100%/2px 8px,linear-gradient(#fff,#fff) 0 50%/8px 2px,linear-gradient(#fff,#fff) 100% 50%/8px 2px;background-repeat:no-repeat;filter:drop-shadow(0 0 2px #000)}
+#warn{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);display:flex;align-items:center;background:#0c1614e0;font-size:19px;font-weight:700;padding-right:16px;gap:12px;width:max-content;max-width:calc(100% - 32px)}
+#warn.now{outline:3px solid var(--gold);font-size:24px}
+#warn-bar{position:absolute;left:0;bottom:0;width:100%;height:6px;background:var(--gold);transform-origin:left}
+#warn-sign{background:var(--c);color:#0c1614;font-weight:900;font-size:28px;line-height:1;padding:10px}
+#say{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);text-align:center;width:max-content;max-width:min(560px,calc(100% - 360px));text-shadow:0 1px 5px #000,0 0 12px #000}#say-main{font-size:26px;font-weight:900;line-height:1.25}#say-sub{font-size:17px}
+#gear{position:absolute;left:20px;top:52px;width:240px;display:grid;gap:5px;font-size:14px;line-height:1.35;text-shadow:0 1px 4px #000}#gear>div:not(.haul){display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px}#gear>div>b{color:#ffc34d}#gear em{font-style:normal;color:#ffb45a}.haul{display:flex;flex-wrap:wrap;gap:4px 10px}@media(max-width:760px){#gear{width:150px}#gear>div>span:not(.chip){display:none}}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;white-space:nowrap}.chip b{background:var(--c);color:#0c1614!important;font-weight:900;line-height:1;padding:4px;text-shadow:none}.chip i{font-style:normal}.chip.none{opacity:.45}.chip.lack i{color:#ff9a7a}
+#shop{inset:0;background:#0c1614f5;padding:clamp(12px,3vh,40px) clamp(16px,4vw,56px);gap:12px}#shop header{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}#shop-store{display:flex;flex-wrap:wrap;gap:8px 18px}#shop-store .chip{font-size:17px}#shop-note{color:var(--gold);font-weight:700;min-height:1.5em;max-width:none}#shop-line{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between}#shop-goal{font-weight:700}#leave{margin-left:auto}
+#shop-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}#shop-tree section{display:grid;gap:10px;align-content:start}#shop-tree h3{margin:0;font-size:22px;font-weight:900;line-height:1.2}#shop-tree p{font-size:14px;color:#b9c8c0}
+.node{display:grid;gap:6px;text-align:left;padding:14px;font-weight:500;align-content:start;min-height:min(150px,17vh);grid-template-rows:auto 1fr auto}.node>b{font-size:18px;font-weight:900}.node>span{font-size:14px;line-height:1.5}.node div{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.node em{font-style:normal;font-size:14px;font-weight:700}
+.node:disabled{cursor:default}.node:disabled:hover{background:#ffffff1c}.node.ok{background:#5b4a17;outline:2px solid var(--gold)}.node.ok:hover{background:#7a6420}.node.ok em{color:var(--gold)}.node.done,.node.done:hover{background:#1f5a48}.node.done em{color:#9ff0bf}.node.later,.node.locked,.node.later:hover,.node.locked:hover{background:#ffffff0d;color:#a9b8b0}.node.fresh{animation:lit .8s}@keyframes lit{from{background:var(--gold)}}
+#shop-core .node{width:100%;min-height:0;padding:10px 14px;grid-template:auto/auto 1fr auto;gap:18px;align-items:center}#boss #boss-hp{background:#ff4a2a}#boss #boss-life{width:120px;height:9px}
+@media(max-width:900px){#shop-core .node{grid-template:none}#shop-tree{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#power{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);text-align:center;color:var(--gold);font-weight:900;font-size:20px;text-shadow:0 1px 5px #000}#power i{display:block;height:5px;margin-top:5px;background:#0008}#power u{display:block;height:100%;background:var(--gold);transform-origin:left}#k-dash.lit span{color:var(--gold);font-weight:900}
+#hide{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);font-size:15px;color:#c9f0c0;text-shadow:0 1px 4px #000;text-align:center}
+#tags div{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:3px;text-shadow:0 1px 3px #000}#tags span{background:var(--c);color:#0c1614;font-weight:900;font-size:18px;line-height:1;padding:4px;text-shadow:none}#tags i{width:52px;height:6px;background:#000a}#tags u{display:block;height:100%;background:var(--c);transform-origin:left}#tags strong{position:absolute;left:calc(50% + 17px);top:0;background:#ffc34d;color:#0c1614;font-size:14px;font-weight:900;line-height:18px;padding:4px 6px;white-space:nowrap;text-shadow:none}#tags em{font-style:normal;font-size:13px;font-weight:700;line-height:1}
+#tags p{position:absolute;left:0;top:0;font-size:14px;font-weight:700;line-height:1;text-shadow:0 1px 3px #000,0 0 6px #000}
+#floats b{position:absolute;transform:translate(-50%,-50%);font-size:18px;text-shadow:0 1px 4px #000;animation:up .9s forwards}#floats .big{font-size:26px;font-weight:900}@keyframes up{to{transform:translate(-50%,-190%);opacity:0}}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #d8231a;opacity:0}#hurt.on{animation:hit .5s}@keyframes hit{from{opacity:.8}}
+@media(max-width:760px){#acts{display:none}#radar{width:110px;height:110px}#say{max-width:calc(100% - 32px)}}
+@media(max-height:620px){.keys{font-size:14px;gap:2px 14px}#title{gap:12px;padding-block:16px}}
+#app{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+#app.turned{transform:rotate(90deg);transform-origin:0 0;--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--sb:env(safe-area-inset-left,0px);--st:env(safe-area-inset-right,0px)}
+#meter{position:absolute;left:16px;top:64px;z-index:3;margin:0;padding:8px 10px;max-width:min(520px,60%);background:#0c1614d9;color:#f3efe2;font:500 13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}.touch #meter{left:var(--l);top:calc(var(--t) + 112px);font-size:11px;max-width:46%}
+#pad,.fingers{display:none}
+/* 手機：以 iPhone 14 Pro 橫拿 852×393 為準，左右留給動態島和圓角 */
+.touch{touch-action:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;overscroll-behavior:none;position:fixed;inset:0;-webkit-tap-highlight-color:transparent}
+.touch .typed,.touch #acts{display:none}.touch .fingers{display:grid}.touch .row.fingers{display:flex}.touch #power .fingers{display:inline}
+.touch #app{--l:max(18px,var(--sl));--r:max(18px,var(--sr));--b:max(14px,var(--sb));--t:max(10px,var(--st))}
+.touch.playing #pad{display:block}
+#stick-zone{position:absolute;left:0;top:27%;bottom:0;width:44%;touch-action:none}
+#stick{position:absolute;left:calc(var(--l) + 78px);top:calc(100% - var(--b) - 74px);width:128px;height:128px;margin:-64px;border-radius:50%;background:#0c16144d;box-shadow:inset 0 0 0 2px #f3efe255;opacity:.6}#stick.on{opacity:1}
+#knob{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:#f3efe2b0}
+.thumb{position:absolute;border-radius:50%;padding:0;font-size:16px;font-weight:900;line-height:1.2;background:#0c161480;box-shadow:inset 0 0 0 2px #f3efe280;touch-action:none;-webkit-touch-callout:none;text-shadow:0 1px 3px #000}.thumb:hover{background:#0c161480}
+.thumb.on,.thumb.held{background:#f3efe2d0;color:#0c1614;text-shadow:none}.thumb.off{opacity:.45}.thumb.now{box-shadow:inset 0 0 0 4px var(--gold);color:var(--gold)}.thumb.now.on{color:#0c1614}
+#t-fire{right:var(--r);bottom:var(--b);width:92px;height:92px;font-size:19px}#t-net{right:calc(var(--r) + 104px);bottom:var(--b);width:82px;height:82px}#t-dash{right:calc(var(--r) + 6px);bottom:calc(var(--b) + 104px);width:74px;height:74px}#t-low{right:calc(var(--r) + 92px);bottom:calc(var(--b) + 92px);width:64px;height:64px;font-size:15px}
+#t-pause,#t-shop{position:absolute;top:var(--t);right:calc(var(--r) + 112px);background:#0c161480;font-size:15px;padding:8px 14px}#t-shop{right:auto;left:50%;top:auto;bottom:calc(var(--b) + 34px);transform:translateX(-50%);background:var(--red);font-size:17px}
+.touch #radar{width:102px;height:102px;right:var(--r);top:var(--t)}
+.touch #left{left:var(--l);top:var(--t);font-size:15px}.touch #bars{left:var(--l);top:calc(var(--t) + 26px);bottom:auto;width:150px;gap:3px;font-size:13px;line-height:1.25}.touch #bars i{height:8px}
+.touch #gear{left:calc(var(--l) + 166px);top:calc(var(--t) + 26px);width:120px}.touch #gear>:not(.haul){display:none}.touch .haul{gap:2px 8px}.touch .haul .chip{font-size:13px}
+.touch #stir{top:var(--t);width:min(200px,26vw);font-size:14px;gap:3px}.touch #stir.near,.touch #stir.hunt{font-size:16px}
+.touch #say{bottom:calc(var(--b) + 76px);max-width:40%}.touch #say-main{font-size:18px}.touch #say-sub{font-size:14px;line-height:1.4}
+.touch #warn{bottom:calc(var(--b) + 26px);font-size:15px;gap:8px;padding-right:12px;max-width:38%}.touch #warn.now{font-size:17px}.touch #warn-sign{font-size:20px;padding:8px}
+.touch #hide{bottom:var(--b);font-size:13px;max-width:36%;width:max-content;line-height:1.35}.touch #power{left:auto;right:var(--r);transform:none;bottom:calc(var(--b) + 184px);font-size:13px;line-height:1.2}
+.touch #floats b{font-size:14px}.touch #floats .big{font-size:18px}.touch #tags span{font-size:14px}.touch #tags strong{font-size:12px;line-height:14px}
+.touch .sheet{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;gap:12px}.turned .sheet{touch-action:none!important}
+.touch #title{width:min(460px,64%);padding:16px 20px 20px var(--l);justify-content:flex-start}.touch #title h1{font-size:34px}.touch #title p{font-size:14px}.touch .keys{font-size:14px;grid-template-columns:3em minmax(0,1fr)}
+.touch #pause,.touch #dead,.touch #won{padding:16px 22px;max-height:calc(100% - 20px)}.touch h2{font-size:24px}
+.touch #shop{padding:10px var(--r) 14px var(--l);gap:8px}.touch #shop header{position:sticky;top:-10px;z-index:1;background:#0c1614;margin-top:-10px;padding:10px 0 6px;flex-wrap:nowrap;gap:14px}.touch #shop header h2{white-space:nowrap;font-size:19px}.touch #shop-store{gap:3px 10px}.touch #shop-store .chip{font-size:13px}.touch #leave{font-size:16px;padding:8px 20px;white-space:nowrap}.touch #shop-note{font-size:13px;min-height:0}
+.touch #shop-tree{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.touch #shop-tree section{gap:7px}.touch #shop-tree h3{font-size:16px}.touch #shop-tree section>p{display:none}.touch .node{padding:9px;min-height:0;gap:4px;touch-action:inherit}.touch .node>b{font-size:15px}.touch .node>span,.touch .node em{font-size:13px;line-height:1.4}.touch .node .chip{font-size:13px;gap:4px}.touch .node div{gap:4px 8px}
+.touch #shop-core .node{grid-template:none;gap:4px}
+@media(prefers-reduced-motion:reduce){#floats b,#hurt.on{animation-duration:.01s;animation-delay:.6s}#hurt.on{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="stage" tabindex="-1" aria-label="蜘蛛車森林遊戲畫面"></canvas>
+<div id="load" role="status">正在長出森林</div>
+<div id="tags"></div><div id="floats"></div>
+<div id="hud" hidden>
+  <div id="hurt"></div><div id="cross"></div>
+  <div id="stir"><span id="stir-text"></span><i><u id="stir-bar"></u></i></div>
+  <div id="boss" hidden><b>大巫師</b><i id="boss-life" hidden><u id="boss-hp"></u></i><i><u id="boss-bar"></u></i><em id="boss-text"></em></div>
+  <div id="left"></div><div id="gear"></div><canvas id="radar" width="300" height="300"></canvas>
+  <div id="say" role="status" hidden><div id="say-main"></div><div id="say-sub"></div></div>
+  <div id="warn" hidden><span id="warn-sign"></span><span id="warn-text"></span><i id="warn-bar"></i></div>
+  <div id="power" hidden><span class="typed">充能衝撞：按空白鍵撞他</span><span class="fingers">充能衝撞：對準他按「衝刺」</span><i><u id="power-bar"></u></i></div>
+  <div id="hide" hidden></div>
+  <div id="bars">
+    <div style="--c:#e5573b">車體<i><u id="b-hp"></u></i></div>
+    <div style="--c:#7ff6ff">能量<i><u id="b-en"></u></i></div>
+    <div style="--c:#c8f07a">推進<i class="cells"><u id="b-th"></u></i></div>
+    <div style="--c:#ffa62e" id="row-he">網熱<i><u id="b-he"></u></i></div>
+  </div>
+  <div id="acts">
+    <div><b>左鍵</b><span>機槍，射車頭前方</span></div><div id="k-net"><b>右鍵</b><span>反制魔法</span></div>
+    <div id="k-e" hidden><b>E</b><span>工作台</span></div>
+    <div id="k-dash"><b>空白鍵</b><span>衝刺、衝撞</span></div><div><b>Shift</b><span>壓低、迷彩</span></div><div><b>T</b><span>換塗裝</span></div><div><b>G</b><span>切換像素、寫實</span></div>
+  </div>
+</div>
+<pre id="meter" hidden></pre>
+<div id="pad">
+  <div id="stick-zone"><div id="stick"><i id="knob"></i></div></div>
+  <button id="t-low" class="thumb" aria-label="壓低">壓低</button><button id="t-dash" class="thumb" aria-label="衝刺">衝刺</button><button id="t-net" class="thumb" aria-label="接招"><span id="t-net-text">接招</span></button><button id="t-fire" class="thumb" aria-label="射擊">射擊</button>
+  <button id="t-shop" hidden>工作台</button><button id="t-pause" aria-label="暫停">暫停</button>
+</div>
+<section id="title" class="sheet" hidden>
+  <h1>蜘蛛車森林</h1>
+  <p>你是這裡唯一的機械師，他們在獵捕你。打倒魔法師會掉材料，帶回領地就能換成車子的升級，把任兩條分支做到底，再做出破咒核心，就能到石門前打贏大巫師，離開這片森林。越往深處，魔法師越強，掉的材料也越多。開槍、衝撞、身上的材料都會留下動靜，動靜滿了，大巫師就會來。有破咒核心之前，你只能躲或逃。</p>
+  <div><button id="go" class="main">開始</button></div>
+  <form id="seed-form"><label for="seed">森林編號：每局都會換，輸入舊的就能重玩同一片</label><div class="row"><input id="seed" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"><button>長出這片</button><button type="button" id="reroll">換一片</button></div></form>
+  <dl class="keys fingers"><dt>左手</dt><dd>按住左半邊就有搖桿：上是前進，下是倒車，左右是方向盤，都以車頭為準。推一半是慢慢開，比較安靜</dd><dt>射擊</dt><dd>按住連射，自動瞄準車頭前方 120 度裡的人。往下拉搖桿就能邊退邊打，車頭會對著敵人</dd><dt>接招</dt><dd>按住接住飛來的魔法，會自動轉向它。火球繞到金色那段時放開，就射回去</dd><dt>衝刺</dt><dd>閃招。接到招、車頭燒紅時，對著人按就是充能衝撞</dd><dt>壓低</dt><dd>按一下壓低，再按一下恢復。停住會展開鏡面迷彩，繞到背後開槍最痛</dd></dl>
+  <dl class="keys typed">
+    <dt>W、S</dt><dd>前進、煞車和倒車</dd><dt>A、D</dt><dd>方向盤，車有在動才會轉</dd><dt>滑鼠</dt><dd>瞄準，滾輪拉近拉遠</dd><dt>左鍵</dt><dd>機槍，只能射車頭前方 120 度，從背後偷襲最痛</dd><dt>右鍵</dt><dd>反制所有魔法，一次只能接一招。接到會補能量，下一次衝撞更痛、車也不受損。按住時車速減半</dd><dt>Shift 按住</dt><dd>壓低，看見視線範圍。停住會展開鏡面迷彩</dd><dt>空白鍵</dt><dd>衝刺閃招，可以連衝三次。也能撞飛魔法師，但車會受損、很吵</dd><dt>E</dt><dd>在領地裡打開工作台</dd><dt>Z、C</dt><dd>轉動鏡頭</dd>
+  </dl>
+  <div class="row" role="group" aria-label="畫面風格"><button data-real="0">像素版</button><button data-real="1">寫實版</button></div>
+  <div class="row paints" role="group" aria-label="塗裝"></div>
+</section>
+<section id="pause" class="sheet" hidden>
+  <h2>暫停</h2><div class="row"><button id="resume" class="main">繼續</button></div>
+  <div class="row" role="group" aria-label="畫面風格"><button data-real="0">像素版</button><button data-real="1">寫實版</button></div>
+  <div class="row paints" role="group" aria-label="塗裝"></div>
+  <div class="row fingers" role="group" aria-label="搖桿開法"><button data-push="0">搖桿像方向盤</button><button data-push="1">搖桿往哪推就往哪開</button></div>
+  <label for="zoom">鏡頭遠近<input id="zoom" type="range" min="34" max="78" step="1"></label>
+  <div class="row" role="group" aria-label="畫質"><button data-q="auto">畫質自動</button><button data-q="1">低</button><button data-q="2">中</button><button data-q="3">高</button></div>
+  <div class="row"><button id="mute">關掉聲音</button><button id="meter-go">打開效能顯示</button></div>
+  <p>森林編號 <b class="seed-now"></b></p>
+  <div class="row"><button id="same">同一片森林重來</button><button id="reset">換一片森林重來</button></div>
+</section>
+<section id="shop" class="sheet" hidden>
+  <header><h2>領地工作台</h2><div id="shop-store" aria-label="存在領地的材料"></div><button id="leave" class="main">出發</button></header>
+  <div id="shop-line"><p id="shop-note" role="status"></p></div>
+  <div id="shop-tree"></div>
+  <div id="shop-core"></div>
+</section>
+<section id="dead" class="sheet" hidden><h2>蜘蛛車被打壞了</h2><p id="dead-text"></p><div><button id="retry" class="main">回到領地</button></div></section>
+<section id="won" class="sheet" hidden><h2>穿過森林了</h2><p>你打贏了大巫師。石門後面，霧裡亮著燈籠的就是魔法師的村莊。</p><dl id="score" class="score"></dl><p>森林編號 <b class="seed-now"></b></p><div class="row"><button id="again" class="main">換一片森林再玩</button><button id="same2">同一片再玩一次</button></div></section>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
