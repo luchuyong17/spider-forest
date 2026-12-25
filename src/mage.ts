@@ -79,17 +79,27 @@ function realParts(el: Look) {
   const eye = [-1, 1].map(s => tone(new T.SphereGeometry(0.05, 10, 8).scale(1.3, 0.62, 0.6).translate(s * 0.1, 2.2, -0.24), base)), gem = tone(new T.OctahedronGeometry(0.17, 0).scale(1, 1.75, 1).translate(0.04, 1.56, -0.16), base);
   return { body, left: sleeve(), right: mergeGeometries([sleeve(), tone(new T.TubeGeometry(pole, 40, 0.042, 9), wood), claw(1, 0), claw(-1, 0.02), claw(0.1, 0.18), claw(-0.1, -0.18)])!, eyes: mergeGeometries(eye)!, gem };
 }
+/** 五角星，兩面都看得到 */
+const starGeo = (() => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.15 : 0.36; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return new T.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }).translate(0, 0, -0.05).rotateX(-0.7); })(), starMat = new T.MeshBasicMaterial({ color: 0xffc21a });
 export class MageView {
   root = new T.Group(); private inner = new T.Group(); private left: T.Group; private right: T.Group; gem = new T.Object3D(); halo: T.Sprite; private walk = 0;
   private ghost: T.MeshBasicMaterial; private solid = new Map<T.Mesh, T.Material | T.Material[]>();
   /** seen：正常顯示。sensed：隔著掩體感應到，畫成透過去的輪廓。都不是就只留法杖上的一點微光 */
   reveal(seen: boolean, sensed = false) { for (const [o, m] of this.solid) { o.visible = seen || sensed; o.material = seen ? m : this.ghost; o.renderOrder = seen ? 0 : 5; } }
+  /** 暈住時繞著帽子轉的星星 */
+  private stars = new T.Group();
   constructor(el: Look, glowTex: T.Texture) {
     const lit = style.real ? cloth : voxel, p = parts(el), m = (g: T.BufferGeometry, mat: T.Material) => { const o = new T.Mesh(g, mat); o.castShadow = mat === lit; o.receiveShadow = mat === lit; return o; };
     this.left = new T.Group(); this.left.position.set(-5.4 * V, 21 * V, 0); this.left.add(m(p.left, lit)); this.right = new T.Group(); this.right.position.set(5.4 * V, 21 * V, 0); this.right.add(m(p.right, lit), m(p.gem, glow));
     this.gem.position.set(0.5 * V, 19 * V, -2 * V); this.right.add(this.gem); this.halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: hueOf(el), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); this.gem.add(this.halo);
     this.inner.add(m(p.body, lit), m(p.eyes, glow), this.left, this.right); this.root.add(this.inner);
     this.ghost = new T.MeshBasicMaterial({ color: hueOf(el), transparent: true, opacity: 0.32, depthTest: false, depthWrite: false, blending: T.AdditiveBlending }); this.root.traverse(o => { const m = o as T.Mesh; if (m.isMesh) this.solid.set(m, m.material); });
+    for (let i = 0; i < 5; i++) { const s = new T.Mesh(starGeo, starMat), a = i / 5 * Math.PI * 2; s.position.set(Math.cos(a) * 1.3, 0, Math.sin(a) * 1.3); s.scale.setScalar(i % 2 ? 1.15 : 1.5); this.stars.add(s); } this.stars.position.y = 3.3; this.stars.visible = false; this.root.add(this.stars);
+  }
+  /** left：還要暈幾秒。快醒的時候星星會縮小 */
+  daze(left: number, time: number) {
+    this.stars.visible = left > 0; if (left <= 0) return; this.stars.scale.setScalar(Math.min(1, 0.25 + left * 1.6)); this.stars.rotation.set(Math.sin(time * 3) * 0.16, time * 4.5, Math.cos(time * 3) * 0.16);
+    for (const [i, s] of this.stars.children.entries()) { s.rotation.y = time * 3 + i; s.position.y = Math.sin(time * 7 + i * 2.5) * 0.12; }
   }
   /** charge：0 到 1 的唱咒進度 */
   pose(state: string, charge: number, moving: boolean, time: number, t: number, dt: number) {

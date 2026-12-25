@@ -1,15 +1,17 @@
 /** 不開畫面，直接驗證每種魔法和反制都照規則運作。執行：npm run check */
 import { config as C, type Element } from './config';
-import { core, elements, materials, node, nodes, tree, type Upgrade } from './tree';
+import { core, elements, materials, node, none, nodes, tree, type Upgrade } from './tree';
 import { Sim, idle, wrap, dirX, dirZ, yawTo, type Input, type Mage } from './sim';
 import { Auto } from './quality';
 import { aim, hand, keyStick, ramMark, steer, wheel, type Hand, type Stick } from './touch';
 import { bandOf, flaws, ground, home, makeWorld, rng, solid, RADIUS, SEEDS } from './world';
 
-/** 慢的自動玩家可以分開跑：npm run check rules、bots、patient。不給就全部跑 */
+/** 慢的自動玩家可以分開跑：npm run check rules、raid、bots、patient。不給就全部跑 */
 declare const process: { argv: string[] };
 // ARC=90 之類的環境變數可以暫時改機槍角度（單邊幾度），用來比較
 if ((globalThis as any).process.env.ARC) C.gun.arc = Number((globalThis as any).process.env.ARC) / 180 * Math.PI;
+/** TOUCH=1：自動玩家改用手機的自動瞄準 */
+const thumbs = !!(globalThis as any).process.env.TOUCH;
 const only = process.argv[2], slow = (name: string, f: () => void) => { if (!only || only === name) f(); };
 let bad = 0;
 const ok = (name: string, pass: boolean, info: unknown = '') => { if (!pass) bad++; console.log(`${pass ? '通過' : '失敗'}  ${name}`, info); };
@@ -81,11 +83,15 @@ const near = (s: Sim, k: string, d: number) => s.shots.some(x => x.kind === k &&
 const picks = (s: Sim) => [[0, 1], [2, 3], [1, 2], [0, 3], [1, 3], [0, 2]][s.world.seed % 6];
 /** 這些局的自動玩家只在領地附近打 */
 const stay = new WeakSet<Sim>();
+/** 來襲時最該先打的人：扛著材料的，再來是正在搬的 */
+const thief = (s: Sim) => s.raid.foes.find(m => m.raid!.sack.length) ?? s.raid.foes.find(m => m.raid!.grab > 0);
 function plan(s: Sim, from: { x: number; z: number }): { x: number; z: number; prey?: Mage; back?: boolean } {
-  if (s.gateOpen) return { ...s.world.gate }; if (s.safe) for (const n of [...picks(s).flatMap(b => tree[b].nodes), core]) s.build(n.id); if (s.modules.has('core')) return { x: s.world.gate.x * 0.93, z: s.world.gate.z * 0.93 };
+  if (s.gateOpen) return { ...s.world.gate };
+  if (s.raid.on) { const m = thief(s) ?? s.raid.foes.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0]; return m ? { x: Math.round(m.x / 3) * 3, z: Math.round(m.z / 3) * 3, prey: m } : { x: home.x, z: home.z, back: true }; }
+  if (s.safe) for (const n of [...picks(s).flatMap(b => tree[b].nodes), core]) s.build(n.id); if (s.modules.has('core')) return { x: s.world.gate.x * 0.93, z: s.world.gate.z * 0.93 };
   const drop = s.world.pickups.find(p => !p.taken && p.kind !== 'repair' && p.kind !== 'cell'); if (drop) return drop;
   if (s.load >= 5) return { x: home.x, z: home.z, back: true };
-  const aims = [...picks(s).flatMap(b => tree[b].nodes), core], want = aims.filter(n => !s.modules.has(n.id)), lack = materials.filter(el => want.reduce((a, n) => a + (n.cost[el] ?? 0), 0) > s.store[el] + s.carry[el]);
+  const aims = [...picks(s).flatMap(b => tree[b].nodes), core], want = aims.filter(n => !s.owns(n.id)), lack = materials.filter(el => want.reduce((a, n) => a + (n.cost[el] ?? 0), 0) > s.store[el] + s.carry[el]);
   const deep = lack.includes('rune'), prey = s.mages.filter(m => m.state !== 'dead' && (!stay.has(s) || bandOf(m.home.x, m.home.z) === 0) && (lack.includes(m.el) || (deep && m.level > 1 && bandOf(m.home.x, m.home.z) === 2))).sort((a, b) => a.level - b.level || Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0];
   return prey ? { x: Math.round(prey.x / 3) * 3, z: Math.round(prey.z / 3) * 3, prey } : { x: home.x, z: home.z, back: true };
 }
@@ -108,13 +114,13 @@ function duelist(s: Sim, i: Input, t: number, mem: { back: number }) {
   i.dash = !!mark && !i.net && Math.hypot(mark.x - c.x, mark.z - c.z) < C.hunter.blast + 0.8 && mark.t < 0.25;
   if (missed(s)) i.dash = true; // 網子滿了，後面的火球用衝刺閃
 }
-function bot(seed: number, summon = 0, style: 'counter' | 'rush' | 'combo' = 'combo', limit = summon ? 240 : 1500, near0 = false) {
-  const s = new Sim(rng(seed), seed * 97); if (near0) stay.add(s); const log: string[] = []; if (summon) s.mages = []; const H0 = RADIUS + 4, W = H0 * 2, dist = new Int16Array(W * W), free = new Uint8Array(W * W), at = (x: number, z: number) => (Math.round(z) + H0) * W + Math.round(x) + H0;
+function bot(seed: number, summon = 0, style: 'counter' | 'rush' | 'combo' = 'combo', limit = summon ? 240 : 1500, near0 = false, drill: 0 | 1 | 2 | 3 = 0) {
+  const s = new Sim(rng(seed), seed * 97); if (near0) stay.add(s); if (drill) s.raid.drill(drill); const log: string[] = []; if (summon) s.mages = []; const H0 = RADIUS + 4, W = H0 * 2, dist = new Int16Array(W * W), free = new Uint8Array(W * W), at = (x: number, z: number) => (Math.round(z) + H0) * W + Math.round(x) + H0;
   for (let z = 1 - H0; z < H0 - 1; z++) for (let x = 1 - H0; x < H0 - 1; x++) free[at(x, z)] = Number(s.world.obstacles.every(o => o.kind === 'low' || o.kind === 'log' || Math.hypot(o.x - x, o.z - z) > o.r + C.car.radius));
   let goal = ''; const field = (x: number, z: number) => { if (goal === `${x},${z}`) return; goal = `${x},${z}`; dist.fill(9999); const q: number[] = []; for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) { const k = at(x + a, z + b); if (free[k]) { dist[k] = 0; q.push(k); } } for (let n = 0; n < q.length; n++) for (const d of [1, -1, W, -W]) { const k = q[n] + d; if (free[k] && dist[k] === 9999) { dist[k] = dist[q[n]] + 1; q.push(k); } } };
-  const duelMem = { back: 0 }; let haven: { x: number; z: number } | null = null, t = 0, back = 0, stuck = 0;
-  for (; t < limit && s.phase !== 'won'; t += 1 / 60) {
-    if (s.phase === 'dead') s.respawn(); if (summon && s.hunter.state === 'away' && t > summon) { s.hunter.summon(); summon = t + 20; } const c = s.car, foe = s.mages.filter(m => (m.state === 'alert' || m.state === 'stun' || m.state === 'search' || m.state === 'patrol') && Math.hypot(m.x - c.x, m.z - c.z) < 30 && s.sees(m)).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
+  const duelMem = { back: 0 }, h = hand(); let haven: { x: number; z: number } | null = null, t = 0, back = 0, stuck = 0;
+  for (; t < limit && s.phase !== 'won' && !(drill && s.raid.state === 'done'); t += 1 / 60) {
+    if (s.phase === 'dead') s.respawn(); if (summon && s.hunter.state === 'away' && t > summon) { s.hunter.summon(); summon = t + 20; } const c = s.car, foe = s.mages.filter(m => (m.state === 'alert' || m.state === 'stun' || m.state === 'search' || m.state === 'patrol') && Math.hypot(m.x - c.x, m.z - c.z) < 30 && s.sees(m) && !s.warded(m)).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z) + (s.raid.on ? 40 * (Number(thief(s) === b) - Number(thief(s) === a)) * -1 : 0))[0];
     let next: ReturnType<typeof plan> = plan(s, c); const back2 = next.back; if (s.hunter.state === 'away' || (haven && Math.hypot(haven.x - c.x, haven.z - c.z) < 8)) haven = null; if (summon && s.hunter.state !== 'away') next = haven ??= s.world.clearings.reduce((a, b) => Math.hypot(b.x - s.hunter.x, b.z - s.hunter.z) - Math.hypot(b.x - c.x, b.z - c.z) > Math.hypot(a.x - s.hunter.x, a.z - s.hunter.z) - Math.hypot(a.x - c.x, a.z - c.z) ? b : a); field(Math.round(next.x), Math.round(next.z));
     let bx = 0, bz = 0, best = 1e9; for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) { const v = dist[at(c.x + a, c.z + b)] + Math.hypot(a, b) * 0.1; if ((a || b) && v < best) { best = v; bx = a; bz = b; } }
     const i = idle(foe ? yawTo(foe.x - c.x, foe.z - c.z) : yawTo(bx, bz)), off = wrap(yawTo(bx, bz) - c.yaw); let go = foe ? 0 : 1;
@@ -129,9 +135,37 @@ function bot(seed: number, summon = 0, style: 'counter' | 'rush' | 'combo' = 'co
     }
     if (s.modules.has('core') && s.hunter.here) { const n = idle(0); duelist(s, n, t, duelMem); Object.assign(i, n); }
     if (back2 && !foe && s.safe && !s.docked) { i.x = i.y = 0; i.dash = false; } // 開進領地就停下來
-    s.step(1 / 60, i); log.push(...s.events.filter(e => e.t === 'omen' || e.t.startsWith('hunter') || e.t === 'escape').map(e => e.t)); s.events = [];
+    if (thumbs) i.aim = aim(s, h, i.net).yaw;
+    s.step(1 / 60, i); log.push(...s.events.filter(e => e.t === 'omen' || e.t.startsWith('hunter') || e.t === 'escape' || e.t.startsWith('raid')).map(e => e.t)); s.events = [];
   }
   return { s, t, log };
+}
+slow('raid', () => { // 領地遇襲。平常關著，測試時打開
+  C.raid.on = true;
+  const quiet = (sec: number, s: Sim) => { const e: string[] = []; for (let t = 0; t < sec && s.phase === 'play'; t += 1 / 60) { s.step(1 / 60, idle(0)); e.push(...s.events.map(x => x.t)); s.events = []; } return e; };
+  const back = (stir: number, load = 2) => { const s = new Sim(rng(4), 4); s.mages = []; s.carry.fire = load; s.hunter.stir = stir; s.docked = false; for (let k = 0; k < 40; k++) s.step(1 / 60, idle(0)); return s; };
+  ok('帶材料回家：太吵才會引來人；安靜、或沒帶東西都不會', back(60).raid.state === 'omen' && back(10).raid.state === 'quiet' && back(60, 0).raid.state === 'quiet');
+  { const s = back(60); s.store.stone = 6; s.modules.add('battery'); const e = quiet(3, s), safe = s.safe; ok('預兆時還能用工作台', e.includes('raidOmen') && safe); for (let t = 0; t < 120 && s.raid.on; t += 1 / 60) { s.car.x = 0; s.car.z = -60; s.step(1 / 60, idle(0)); } const kept = materials.reduce((a, el) => a + s.store[el], 0); ok('丟下領地跑掉：材料最多被搬走一半，升級都還在', s.raid.outcome === 'partly' && kept === 4 && s.modules.has('battery'), { 剩: kept, 被搬走: s.raid.lost.length, 秒: Math.round(s.time) }); }
+  { const s = back(60); s.store.stone = 6; quiet(16, s); s.hurt(999); ok('車被打壞：只再少一部分，不會全沒', (s.phase as string) === 'dead' && s.raid.outcome === 'fell' && s.store.stone >= 3 && s.raid.lost.length > 0, s.raid.lost.length); s.respawn(); quiet(4, s); ok('重來後來襲的人都走了，可以正常繼續', s.raid.state === 'quiet' && s.safe && !s.mages.some(m => m.raid)); }
+  { const s = back(60); s.store.stone = 6; let m = null as Mage | null; for (let t = 0; t < 90 && !m; t += 1 / 60) { s.car.hp = 100; s.step(1 / 60, idle(0)); m = s.mages.find(m => m.raid?.sack.length) ?? null; } const n = s.store.stone + s.store.fire; m!.hp = 1; s.shoot('bullet', m!.x, m!.z + 1, 0, 60, 0.3, 1, 5); for (let k = 0; k < 6; k++) s.step(1 / 60, idle(0)); ok('打倒扛材料的人，材料會回來', s.raid.back > 0 && s.store.stone + s.store.fire > n, { 搶回: s.raid.back }); }
+  { const s = new Sim(rng(4), 4); s.mages = []; const own = (id: Upgrade) => s.owns(id); s.fit('radar'); s.fit('battery'); s.fit('core'); s.store.water = 2; s.raid.call(); quiet(13, s); s.hurt(999); const first = s.raid.harmed; s.respawn();
+    ok('守輸：最後做的升級受損沒作用，破咒核心不會壞', first === 'battery' && !s.modules.has('battery') && own('battery') && s.modules.has('core') && s.status('battery') === 'broken'); const left = s.store.water; ok('花 1 份材料修好', s.build('battery') && s.modules.has('battery') && s.store.water === left - 1);
+    s.raid.state = 'quiet'; s.raid.call(); quiet(13, s); s.hurt(999); s.respawn(); s.raid.state = 'quiet'; s.raid.call(); quiet(13, s); s.hurt(999); s.respawn(); ok('連輸：壞的是下一個，不會重複', s.broken.size === 2 && s.modules.has('core'), [...s.broken]); s.store = none(); s.store.rune = 3; ok('沒有普通材料就修不了，不會用掉古符石', !s.build('battery') && s.store.rune === 3); }
+  { const s = new Sim(rng(4), 4); s.mages = []; const came: number[] = [], loot = (roam: boolean) => { if (roam) { Object.assign(s.car, { x: home.x, z: home.z - 40, v: 0 }); quiet(0.1, s); } Object.assign(s.car, { x: home.x, z: home.z, v: 0 }); s.docked = false; s.carry.fire = 2; s.hunter.stir = 80; quiet(1, s); }; for (let k = 1; k <= 10; k++) { loot(false); loot(true); if (s.raid.on) { came.push(k); s.raid.fall(); quiet(4, s); } } ok('一局最多三波，中間隔兩趟；在領地裡撿東西不算一趟', JSON.stringify(came) === '[3,5]' || JSON.stringify(came) === '[1,3,5]' || s.raid.wave === 3, { came, 波: s.raid.wave }); }
+  { let odd = 0, far = 0; for (let n = 0; n < 60; n++) { const s = new Sim(rng(n), n * 166); s.raid.call(); for (const g of s.raid.gates) { if (Math.hypot(g.x - home.x, g.z - home.z) < 24) odd++; far = Math.max(far, Math.hypot(g.x - home.x, g.z - home.z)); } if (Math.hypot(s.raid.gates[0].x - s.raid.gates[1].x, s.raid.gates[0].z - s.raid.gates[1].z) < 12) odd++; } ok('60 張地圖的入口都走得通，也不會貼著領地', odd === 0, { odd, far: Math.round(far) }); }
+  const rows: Record<string, string> = {}; for (const wave of [1, 2, 3] as const) for (const style of ['combo', 'counter', 'rush'] as const) { const o = { held: 0, partly: 0, fell: 0, none: 0 }, N = style === 'rush' ? 5 : 10; let sec = 0, lost = 0; for (let n = 1; n <= N; n++) { const { s, t } = bot(n + 70, 0, style, 240, false, wave); o[s.raid.outcome ?? 'none']++; sec += t; lost += s.raid.lost.length; } rows[`第 ${wave} 波，${{ combo: '接招加衝撞', rush: '射擊加衝撞', counter: '接招加射擊' }[style]}`] = `全守住 ${o.held}、被搬走一些 ${o.partly}、車壞 ${o.fell}、沒打完 ${o.none}，平均 ${Math.round(sec / N)} 秒、少 ${lost / N} 份`; }
+  console.log('  守一波', rows); C.raid.on = false;
+});
+{ // 大巫師在場時的小魔法師：退開、照光束、罩著防護罩；他走了就恢復。領地遇襲關著時，再吵回家也不會有人來
+  const scene = (state: 'search' | 'omen' | 'away') => { const s = new Sim(rng(3)), m = s.mages[0]; s.mages = [m]; s.world.obstacles = []; Object.assign(m, { x: 0, z: 0, state: 'alert', shield: false, hp: 100, rest: 0.5 }); Object.assign(s.car, { x: 0, z: 10, yaw: 0 }); s.hunter.state = state; Object.assign(s.hunter, { x: 0, z: -40, t: 0 }); return { s, m }; };
+  const play = (s: Sim, sec: number, f: (i: Input) => void = () => {}) => { const e: string[] = []; for (let t = 0; t < sec; t += 1 / 60) { s.car.hp = 100; if (s.hunter.state !== 'away') Object.assign(s.hunter, { x: 0, z: -40, t: 0, sense: 0 }); const i = idle(yawTo(s.mages[0].x - s.car.x, s.mages[0].z - s.car.z)); f(i); s.step(1 / 60, i); e.push(...s.events.map(x => x.t)); s.events = []; } return e; };
+  { const { s, m } = scene('search'), e = play(s, 5), d = Math.hypot(m.x - s.car.x, m.z - s.car.z), off = Math.abs(wrap(yawTo(m.x - s.car.x, m.z - s.car.z) - yawTo(0, -50))); ok('大巫師在場：小魔法師退到旁邊照著你，不出手', !!m.point && d > 15 && off > 0.85 && !e.includes('cast'), { 距離: +d.toFixed(1), 角度: +off.toFixed(2) }); }
+  for (const st of ['omen', 'search'] as const) { const { s, m } = scene(st), e = play(s, 3, i => { i.fire = true; }); s.shoot('reflect', m.x, m.z + 2, 0, 20, 0.8, 1, 90); s.shoot('bullet', m.x, m.z + 2, 0, 20, 1, 1, 130); play(s, 0.3); ok(`防護罩（${st}）：機槍、射回的火球、重砲都打不動`, e.includes('ward') && m.hp === 100 && m.state === 'alert', m.hp); }
+  { const { s, m } = scene('search'); Object.assign(s.car, { z: 4, charged: 9 }); let e: string[] = [], low = 100; for (let t = 0; t < 0.6; t += 1 / 60) { Object.assign(m, { x: 0, z: 0 }); s.step(1 / 60, { ...idle(0), y: 1, dash: t < 0.02 }); low = Math.min(low, s.car.hp); e.push(...s.events.map(x => x.t)); s.events = []; } ok('防護罩：充能衝撞也撞不動，車不受傷、充能留著', e.includes('ward') && m.hp === 100 && low === 100 && s.car.charged > 0, { 車: low, 充能: s.car.charged }); }
+  { const { s, m } = scene('search'); play(s, 1); s.hunter.dismiss(); const e = play(s, 6, i => { i.fire = true; }); ok('大巫師走了：防護罩消失，小魔法師恢復出手', !s.warded(m) && !m.point && m.hp < 100 && e.includes('cast'), m.hp); }
+  { const { s, m } = scene('away'), o = { ...m, id: 99, group: 77, x: 12, z: -6, home: { x: 12, z: -6, face: 0 }, push: { x: 0, z: 0 }, trail: { x: 0, z: 0 }, seen: { x: 0, z: 10 }, wander: { x: 12, z: -6 }, state: 'patrol' as const, sense: 0 }; s.mages.push(o); s.hunter.summon(); (o as Mage).state = 'alert'; const e = play(s, 4, i => { i.fire = true; });
+    ok('大巫師來時：交戰中的繼續施法、打得傷；之後才發現你的退開照光、打不動', !!m.busy && !s.warded(m) && !m.point && m.hp < 100 && e.includes('cast') && s.warded(o) && !!(o as Mage).point, { 交戰中的血: m.hp }); m.hp = 1; m.x = 0; m.z = 0; s.shoot('bullet', 0, 2, 0, 20, 1, 1, 9); play(s, 0.3); ok('交戰中的打得倒，會掉材料', (m.state as string) === 'dead' && s.world.pickups.some(p => p.kind === m.el && !p.taken)); }
+  { const s = new Sim(rng(4), 4); s.mages = []; s.carry.fire = 2; s.hunter.stir = 90; s.outings = 5; s.docked = false; for (let k = 0; k < 40; k++) s.step(1 / 60, idle(0)); ok('領地遇襲關著：再吵回家也不會有人來', s.docked && s.raid.state === 'quiet' && !s.raid.armed); }
 }
 { // 決戰：有破咒核心的人對上大巫師。沒有核心，再怎麼打都不會扣血
   const fight = (seed: number, ups: Upgrade[]) => { const s = new Sim(rng(seed), seed); s.mages = []; ups.forEach(u => s.modules.add(u)); const G = s.world.gate; Object.assign(s.car, { x: G.x * 0.86, z: G.z * 0.86 }); if (!ups.includes('core')) s.hunter.summon(); let t = 0, low = 999; const mem = { back: 0 }; for (; t < 240 && s.phase === 'play' && s.hunter.state !== 'dead'; t += 1 / 60) { const i = idle(0); duelist(s, i, t, mem); s.step(1 / 60, i); low = Math.min(low, s.hunter.hp); s.events = []; } return { s, t, low }; };
@@ -169,6 +203,7 @@ function bot(seed: number, summon = 0, style: 'counter' | 'rush' | 'combo' = 'co
   s.mages.sort((a, b) => Number(b.el === 'fire' && b.level === 1) - Number(a.el === 'fire' && a.level === 1)); const m = s.mages[0]; Object.assign(s.car, { x: m.x, z: m.z + 6 }); m.hp = 1; m.state = 'alert'; m.rest = 99; for (let t = 0; t < 1.5; t += 1 / 60) s.step(1 / 60, { ...idle(0), fire: t < 0.1, y: t > 0.5 ? 1 : 0 }); const got = s.carry[m.el];
   s.mages = s.mages.slice(0, 2); s.mages[1].state = 'patrol'; s.car.hp = 20; Object.assign(s.car, { x: home.x, z: home.z, v: 0, kx: 0, kz: 0 }); const early = s.build('battery'); s.events = []; for (let t = 0; t < 1; t += 1 / 60) s.step(1 / 60, idle(0)); const home1 = s.events.some(e => e.t === 'home');
   ok('打倒火球魔法師掉火晶，停進領地就卸貨、修車；近處打倒的不再回來', got === 1 && home1 && s.load === 0 && s.store.fire === 1 && s.car.hp === 100 && s.mages[0].state === 'dead' && !early);
+  { const q = new Sim(rng(1)); q.mages = []; q.carry.fire = 1; Object.assign(q.car, { x: home.x, z: home.z, v: 6, kx: 0, kz: 0 }); q.step(1 / 60, idle(0)); const before = q.status('battery'); q.unload(); q.unload(); ok('還沒停穩就打開工作台，材料也已經算進去，而且只算一次', before === 'short' && q.status('battery') === 'ok' && q.store.fire === 1 && q.load === 0 && q.stats.trips === 1); }
   const locked = s.status('coil') === 'locked'; ok('材料夠才做得成，做好就有能力；前一級沒做、材料不夠、還沒開放的都做不了', locked && s.build('battery') && s.store.fire === 0 && s.modules.has('battery') && s.status('coil') === 'short' && s.status('radar') === 'short' && s.status('veil') === 'locked' && s.status('core') === 'locked' && !s.build('coil'));
   s.store.wind = 3; const die = (x: number) => { s.car.x = x; s.car.z = 0; s.carry.stone = 2; s.carry.bolt = 1; s.hurt(999); s.respawn(); }; die(20); const safe2 = s.safe && s.load === 0 && s.store.wind === 3 && s.modules.has('battery'); die(-20);
   const piles = s.world.pickups.filter(p => p.lost && !p.taken); Object.assign(s.car, { x: 20, z: 0 }); s.step(1 / 60, idle(0)); ok('車壞掉：回到領地，身上的材料掉在原地，再壞一次舊的也還在，開回去就能撿', safe2 && piles.length === 4 && s.carry.stone === 2 && s.carry.bolt === 1, { 堆數: piles.length }); s.car.x = 40; ok('不在領地做不了升級', !s.build('hammer'));

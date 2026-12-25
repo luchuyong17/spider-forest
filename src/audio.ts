@@ -37,6 +37,7 @@ export function react(evs: Ev[]) {
     case 'kill': hiss(900, 0.9, 0.7, 'bandpass'); tone(400, 60, 0.8, 0.35, 'sawtooth'); break;
     case 'cast': tone(castTone[e.el], castTone[e.el] * 2.2, 1.1, 0.13, 'sine'); break;
     case 'spot': case 'appear': tone(700, 700, 0.08, 0.2); tone(1050, 1050, 0.16, 0.2, 'square', 0.09); break;
+    case 'ward': if (e.ram) { tone(300, 210, 0.4, 0.4, 'sine'); hiss(700, 0.2, 1); } else tone(900, 760, 0.07, 0.1, 'sine'); break;
     case 'block': tone(220, 140, 0.5, 0.5, 'sine'); tone(620, 590, 0.6, 0.16, 'sine'); hiss(500, 0.3, 1.4); break;
     case 'break': [880, 660, 495, 370].forEach((f, i) => tone(f, f * 0.7, 0.3, 0.2, 'triangle', i * 0.04)); hiss(3000, 0.5, 1.2, 'highpass'); break;
     case 'home': [330, 440, 554].forEach((f, i) => tone(f, f, 0.5, 0.16, 'triangle', i * 0.1)); hiss(300, 0.4, 0.6); break;
@@ -63,6 +64,14 @@ export function react(evs: Ev[]) {
     case 'jump': hiss(500, 0.25, 0.7, 'bandpass'); tone(160, 420, 0.25, 0.25, 'triangle'); break;
     case 'rattle': { const f = 300 + Math.random() * 220, v = 0.15; tone(f, f * 0.8, 0.13, v, 'triangle'); tone(f * 1.9, f * 1.6, 0.06, v * 0.4, 'sine'); hiss(1000, 0.05, v * 1.6, 'bandpass'); break; } // 低沉的木箱和鐵塊互碰
     case 'install': hiss(2600, 0.07, 0.6, 'bandpass'); tone(190, 120, 0.12, 0.4, 'square'); hiss(2600, 0.07, 0.6, 'bandpass'); [523, 784].forEach((f, i) => tone(f, f, 0.2, 0.2, 'triangle', 0.15 + i * 0.09)); break;
+    case 'raidOmen': for (const [i, f] of [147, 147, 196].entries()) { tone(f, f * 0.98, i === 2 ? 1.6 : 0.6, 0.5, 'sawtooth', i * 0.7); tone(f / 2, f / 2, i === 2 ? 1.6 : 0.6, 0.5, 'triangle', i * 0.7); } break; // 遠處的號角
+    case 'raidNext': tone(147, 144, 0.9, 0.4, 'sawtooth'); tone(73, 72, 0.9, 0.4, 'triangle'); break;
+    case 'raidGroup': for (let i = 0; i < 4; i++) tone(i % 2 ? 70 : 92, 40, 0.28, 0.8, 'sine', i * 0.2); break;
+    case 'raidGrab': tone(320, 220, 0.12, 0.3, 'square'); tone(320, 220, 0.12, 0.3, 'square', 0.18); break;
+    case 'raidLoot': tone(520, 520, 0.12, 0.3, 'square'); tone(390, 390, 0.12, 0.3, 'square', 0.14); tone(520, 520, 0.12, 0.3, 'square', 0.28); break;
+    case 'raidGone': tone(330, 120, 0.8, 0.35, 'sawtooth'); break;
+    case 'raidSaved': [440, 554, 659].forEach((f, i) => tone(f, f, 0.25, 0.24, 'triangle', i * 0.08)); break;
+    case 'raidEnd': if (e.outcome === 'fell') tone(147, 60, 1.6, 0.5, 'sawtooth'); else { [262, 330, 392, 523, 659].forEach((f, i) => { tone(f, f, 0.9, 0.24, 'triangle', i * 0.13); tone(f / 2, f / 2, 0.9, 0.14, 'sawtooth', i * 0.13); }); hiss(300, 1.2, 1.4); } break;
     case 'omen': tone(98, 92, 3.2, 0.5, 'sine'); tone(147, 139, 3, 0.25, 'sine', 0.3); for (let i = 0; i < 9; i++) setTimeout(() => hiss(1500 + i * 90, 0.09, 0.5, 'bandpass'), i * 85); break;
     case 'hunterCome': tone(65, 60, 3, 0.8, 'triangle'); tone(196, 185, 2.4, 0.3, 'sine', 0.05); hiss(200, 1.6, 1.2); break;
     case 'hunterSpot': tone(110, 104, 1.1, 0.45, 'sawtooth'); tone(156, 147, 1.1, 0.35, 'sawtooth', 0.04); tone(233, 220, 0.9, 0.25, 'sawtooth', 0.08); break;

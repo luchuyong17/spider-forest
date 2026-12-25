@@ -19,7 +19,7 @@ export const matSign = (m: Material) => m === 'rune' ? '符' : elementInfo[m].si
 /** 四條分支，每條由左到右一級一級解鎖 */
 export const tree: { name: string; note: string; nodes: Node[] }[] = [
   { name: '隱蔽', note: '躲得更久、更主動', nodes: [
-    { id: 'radar', name: '偵測雷達', brief: '小地圖標出所有魔法師', text: '小地圖標出全部的魔法師，躲在暗處的也看得到，先看清楚再決定繞或打', cost: { bolt: 1 } },
+    { id: 'radar', name: '偵測雷達', brief: '小地圖標出所有魔法師', text: '小地圖標出全部的魔法師，躲在暗處的也看得到。遠的在邊緣有小點，先看清楚再決定繞或打', cost: { bolt: 1 } },
     { id: 'veil', name: '行進迷彩', brief: '壓低慢慢開，迷彩不會關', text: '壓低慢慢開，迷彩也不會關，可以隱形繞到背後', cost: { water: 2 } },
     { id: 'decoy', name: '殘影誘餌', brief: '被追時衝刺會留下假車', text: '被追的時候衝刺，原地會留下一台殘影假車，大巫師和魔法師都先去打它', cost: { water: 1, fire: 1, rune: 1 } },
   ] },
@@ -40,7 +40,7 @@ export const tree: { name: string; note: string; nodes: Node[] }[] = [
   ] },
 ];
 /** 破咒核心：任兩條分支做到底才能做。有了它，大巫師暫停時才傷得了他 */
-export const core: Node = { id: 'core', name: '破咒核心', brief: '大巫師暫停時打得傷他', text: '大巫師被打到暫停的時候，你的攻擊傷得了他。做好後開到石門前，他會親自守門', cost: { fire: 1, water: 1, stone: 1, wind: 1, bolt: 1, rune: 1 } };
+export const core: Node = { id: 'core', name: '破咒核心', brief: '大巫師暫停時打得傷他', text: '沒有它，大巫師打不死。做好之後開到石門前，他會親自守門。先打到他停住，再趁他停住時打，才會扣血', cost: { fire: 1, water: 1, stone: 1, wind: 1, bolt: 1, rune: 1 } };
 export const CORE_BRANCHES = 2;
 export const nodes = [...tree.flatMap(b => b.nodes), core];
 export const node = (id: Upgrade) => nodes.find(n => n.id === id)!;
