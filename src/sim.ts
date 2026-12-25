@@ -26,7 +26,7 @@ export interface Mage {
   point?: boolean;               // 正用光束照著車，幫大巫師指路
 }
 export type ShotKind = Element | 'bullet' | 'reflect' | 'shard';
-export interface Shot { id: number; kind: ShotKind; x: number; z: number; y: number; vx: number; vz: number; r: number; life: number; age: number; damage: number; perfect?: boolean; /** 蓄能砲的砲彈 */ heavy?: boolean; grip: number; target?: number }
+export interface Shot { id: number; kind: ShotKind; x: number; z: number; y: number; vx: number; vz: number; r: number; life: number; age: number; damage: number; perfect?: boolean; /** 蓄能砲的砲彈 */ heavy?: boolean; grip: number; target?: number; /** 龍捲風掙脫前撐了多久，until（用 age 算）之前再抓就接著算 */ kept?: { held: number; until: number } }
 export type Ev =
   | { t: 'shoot' | 'catchFire' | 'dash' | 'overheat' | 'splash' | 'early' | 'hurt' | 'die' | 'win' | 'soak' | 'windGrab' | 'windSlip' | 'windOver' | 'empty' | 'noDash' | 'cloak' | 'gateOpen' | 'respawn'; x: number; z: number }
   | { t: 'throw'; x: number; z: number; grade: 'perfect' | 'good'; turns: number }
@@ -413,7 +413,7 @@ export class Sim {
     const cracked = m.shield && breaks; if (cracked) { m.shield = false; this.stats.broke++; this.events.push({ t: 'break', x: m.x, z: m.z, el: m.el }); }
     if (m.state === 'patrol' || m.state === 'search') {
       const c = this.car, S = C.stealth, near = Math.hypot(m.x - c.x, m.z - c.z) < S.ambushRange, sly = sneakable && near, back = Math.abs(wrap(yawTo(c.x - m.x, c.z - m.z) - m.yaw)) > S.back; this.alarm(m, sly);
-      if (sly) { m.caught = true; d += back ? S.backstab : S.ambushDamage; this.stats.sneak++; this.events.push({ t: 'sneak', x: m.x, z: m.z, el: m.el, back }); m.state = 'stun'; m.t = S.ambushStun; }
+      if (sly) { m.caught = true; d += back ? S.backstab : S.ambushDamage; this.stats.sneak++; this.events.push({ t: 'sneak', x: m.x, z: m.z, el: m.el, back }); m.state = 'stun'; m.t = back ? S.backStun : S.ambushStun; }
     }
     if (cracked) { d *= C.shield.through; m.state = 'stun'; m.t = C.shield.stun; m.cast = 0; m.poke = 0; }
     m.hp -= d; if (d > 1) this.events.push({ t: 'hit', x: m.x, z: m.z, damage: d, el: m.el });
@@ -582,12 +582,12 @@ export class Sim {
   private stepWind(s: Shot, dist: number, dt: number) {
     const c = this.car, W = C.wind, g = this.gust;
     if (g && g.id === s.id) {
-      if (!c.net) { this.gust = null; s.grip = 0; this.events.push({ t: 'windSlip', x: s.x, z: s.z }); return; } // 太早放開：龍捲風掙脫，還可以再抓一次
+      if (!c.net) { this.gust = null; s.grip = 0; s.kept = { held: g.held, until: s.age + W.keep }; this.events.push({ t: 'windSlip', x: s.x, z: s.z }); return; } // 太早放開：龍捲風掙脫，還可以再抓一次；一秒內再抓，進度接著算
       g.held += dt; s.life = Math.max(s.life, 1); s.vx = s.vz = 0; const k = 1 - Math.exp(-8 * dt); s.x += (c.x + dirX(c.aim) * W.pin - s.x) * k; s.z += (c.z + dirZ(c.aim) * W.pin - s.z) * k;
       if (g.held >= this.windHold) { this.gust = null; s.life = 0; this.occupy(C.net.busy * 0.5); this.stats.wind++; if (this.modules.has('armor')) c.boost = W.boostTime; this.events.push({ t: 'windOver', x: s.x, z: s.z }); this.countered('wind'); }
       return;
     }
-    if (!g && this.free() && dist < W.reach) { this.gust = { id: s.id, held: 0 }; this.events.push({ t: 'windGrab', x: s.x, z: s.z }); return; } // 提早按住、已經被捲住才按，都算抓到
+    if (!g && this.free() && dist < W.reach) { this.gust = { id: s.id, held: s.kept && s.age < s.kept.until ? s.kept.held : 0 }; this.events.push({ t: 'windGrab', x: s.x, z: s.z }); return; } // 提早按住、已經被捲住才按，都算抓到
     if (dist > s.r + 1 || c.dash > 0) return;
     if (s.grip === 0) this.events.push({ t: 'hurt', x: c.x, z: c.z });
     s.grip += dt; s.vx *= 1 - 5 * dt; s.vz *= 1 - 5 * dt; this.hurt(s.damage * dt, '龍捲風'); c.spinning = 0.15; c.x += (s.x - c.x) * dt * 2; c.z += (s.z - c.z) * dt * 2;

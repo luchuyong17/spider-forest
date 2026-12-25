@@ -62,7 +62,7 @@ function boot() {
 
   // ---------- 遊玩紀錄 ----------
   const browser = /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome|CriOS/.test(navigator.userAgent) ? 'Chrome' : /Firefox|FxiOS/.test(navigator.userAgent) ? 'Firefox' : 'Safari';
-  const VERSION = '第三十一版'; // 每次改版都要改這裡，遊玩紀錄會用到
+  const VERSION = '第三十三版'; // 每次改版都要改這裡，遊玩紀錄會用到
   const log = new Log(), about = (kind = '一般') => `${VERSION}，${new Date().toLocaleString('zh-TW', { hour12: false })}，${kind}開局，${phone ? '手機或平板' : '電腦'}，${browser}，${view.real ? '寫實版' : '像素版'}，方向看${saved.push ? '螢幕' : '車頭'}`;
   const copied = (b: HTMLElement, ok: boolean) => { const was = b.dataset.name ??= b.textContent!; b.textContent = ok ? '已複製，可以貼上了' : '請手動複製'; setTimeout(() => { b.textContent = was; }, 2500); };
   /** 先用瀏覽器的複製功能；被擋住就換舊的方法；都不行就把文字攤開讓人自己複製 */
@@ -137,8 +137,8 @@ function boot() {
   });
   addEventListener('keyup', e => keys.delete(e.code));
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('mousedown', e => { if (mode !== 'play' || touch) return; if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = true; });
-  addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
+  canvas.addEventListener('mousedown', e => { if (mode !== 'play' || touch) return; if (e.button === 0) mouse.l = true; if (e.button === 2) { mouse.r = true; log.press(e.timeStamp); } });
+  addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) { if (mouse.r) log.lift(e.timeStamp); mouse.r = false; } });
   addEventListener('mousemove', e => { view.cursor.x = e.clientX; view.cursor.y = e.clientY; });
   canvas.addEventListener('wheel', e => { if (mode === 'play') { e.preventDefault(); setZoom(view.zoom + Math.sign(e.deltaY) * 3); } }, { passive: false });
   function input(dt: number): Input {
@@ -200,7 +200,7 @@ function boot() {
     tip('mats', idleFoe.some(m => dist(m) < 40), '打倒魔法師會掉材料，帶回領地換升級');
     tip('raid', sim.raid.armed && sim.load > 0 && sim.hunter.stir >= C.raid.loud, '動靜太大，回家會有人跟來');
     tip('scout', idleFoe.some(m => dist(m) < 31), '按住 Shift 壓低，看得到他的視線');
-    tip('stab', c.crouch && idleFoe.some(m => dist(m) < 24), '繞到背後開槍最痛');
+    tip('stab', c.crouch && idleFoe.some(m => dist(m) < 24), '繞到正後方開槍最痛');
     tip('stir', sim.hunter.stir > 45 && sim.hunter.state === 'away', '動靜滿了，大巫師就會來');
     tip('rune', bandOf(c.x, c.z) === 2, '深處有護盾的，會掉古符石');
   }
