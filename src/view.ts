@@ -16,6 +16,7 @@ import { litterTexture } from './realtex';
 import { makeTextures, groundTexture } from './textures';
 import { CarView, boxGeo } from './car';
 import { HUNTER, HunterView, MageView } from './mage';
+import { stash } from './raid';
 import { ground, home, noise, rng, RADIUS, type Obstacle, type World } from './world';
 import { dirX, dirZ, wrap, type Ev, type Mage, type Shot, type Sim } from './sim';
 
@@ -49,7 +50,7 @@ export class View {
   private sky = new T.HemisphereLight(0xa8c8d8, 0x3c4438, 1.35); private hunter!: HunterView; private marks: T.Group[] = []; private birds!: T.InstancedMesh; private flock = { t: 99, x: 0, z: 0, a: 0 };
   private sun = new T.DirectionalLight(0xdfe8e0, 2.4); private lamp = new T.SpotLight(0xffe2a8, 150, 40, 0.5, 0.7, 1.2); private lights: T.PointLight[] = []; private cells: T.Sprite[] = [];
   private mages = new Map<number, MageView>(); private shots = new Map<number, T.Object3D>(); private picks = new Map<object, T.Group>();
-  private net!: T.Group; private orb!: T.Group; private arrow!: T.Group; private smoke = 0; private beams: { o: T.Object3D; t: number }[] = []; private warn: T.Mesh; private ring!: T.Group; private behind = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType }); private pixels = new T.Vector2(); private cue!: T.Group; private lane!: T.Mesh; private grip!: T.Group; private cones = new Map<number, T.Mesh>(); private cargo: T.Group[] = []; private shields = new Map<number, T.Group>(); private camp = new T.Group(); private gateGlow!: T.Group; private focus = new T.Vector3(0, 0, 60); private shafts: T.Mesh[] = []; private flies!: T.InstancedMesh; private fly: { x: number; z: number; y: number; s: number }[] = []; private composer!: EffectComposer; private bloom!: UnrealBloomPass;
+  private net!: T.Group; private orb!: T.Group; private arrow!: T.Group; private smoke = 0; private beams: { o: T.Object3D; t: number }[] = []; private warn: T.Mesh; private ring!: T.Group; private behind = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType }); private pixels = new T.Vector2(); private cue!: T.Group; private lane!: T.Mesh; private grip!: T.Group; private cones = new Map<number, T.Mesh>(); private cargo: T.Group[] = []; private shields = new Map<number, T.Group>(); private domes = new Map<number, T.Group>(); private rays = new Map<number, T.Group>(); private camp = new T.Group(); private gateGlow!: T.Group; private focus = new T.Vector3(0, 0, 60); private shafts: T.Mesh[] = []; private flies!: T.InstancedMesh; private fly: { x: number; z: number; y: number; s: number }[] = []; private composer!: EffectComposer; private bloom!: UnrealBloomPass;
   constructor(renderer: T.WebGLRenderer, sim: Sim) {
     const r = this.renderer = renderer; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.25;
     const sc = this.scene; sc.fog = new T.FogExp2(FOG, 0.0075); sc.background = new T.Color(FOG);
@@ -85,7 +86,7 @@ export class View {
   reset(sim: Sim) {
     const moved = sim.world.seed !== this.seed; if (moved) { this.grow(sim); this.pickTitleYaw(sim.world.obstacles, sim.car.x, sim.car.z); } else setZones(sim.world);
     this.car.world = sim.world; for (const v of this.mages.values()) this.scene.remove(v.root); for (const o of this.shots.values()) this.drop(o); for (const o of this.picks.values()) this.scene.remove(o); for (const o of this.cones.values()) o.visible = false;
-    for (const o of this.shields.values()) this.scene.remove(o); this.shields.clear(); this.mages.clear(); this.shots.clear(); this.picks.clear(); this.syncCover(sim); this.flock.t = 99; this.yaw = 0; this.focus.set(sim.car.x, ground(sim.car.x, sim.car.z), sim.car.z); if (moved) this.warm(sim);
+    for (const o of this.shields.values()) this.scene.remove(o); this.shields.clear(); for (const l of [this.domes, this.rays]) { for (const o of l.values()) this.scene.remove(o); l.clear(); } this.mages.clear(); this.shots.clear(); this.picks.clear(); this.syncCover(sim); this.flock.t = 99; this.yaw = 0; this.focus.set(sim.car.x, ground(sim.car.x, sim.car.z), sim.car.z); if (moved) this.warm(sim);
   }
   /** 開場前先演一遍：把遊戲裡會出現的東西全部擺出來、真的畫一格，再收掉。
    *  著色器第一次用到才編譯、模型第一次進畫面才上傳，都會讓遊戲突然停住，所以集中在載入時做完。 */
@@ -96,8 +97,8 @@ export class View {
     const shot = (kind: Shot['kind'], i: number, perfect = false) => ({ id: 9100 + i, kind, ...near(i + 5), y: 1, vx: 0, vz: 5, r: 0.6, life: 2, age: 0.6, damage: 1, grip: 0, perfect }) as unknown as Shot;
     // 在真的這一局上面蓋一層假的狀態，不會動到原本的資料
     const stage = Object.assign(Object.create(sim) as Sim, { world: Object.assign(Object.create(sim.world) as World, { obstacles: [], pickups: [...materials, 'repair' as const, 'cell' as const].map((kind, i) => ({ ...near(i), kind, taken: false, n: 1 })) }), mages, shots: [...kinds.map((k, i) => shot(k, i)), shot('reflect', 7, true), shot('bullet', 8, true)], car: { ...sim.car, net: true, charged: 9, cells: 3, disguise: 0.5, hp: 20 }, orb: { angle: 0, turned: 1 }, gust: { id: 9103, held: 0.3 }, decoy: { x, z, yaw: 0, t: 5 }, fogs: [{ x, z, t: 5 }], carry: Object.fromEntries(materials.map(m => [m, 1])), modules: new Set([...sim.modules, 'core']), gateOpen: true, hunter: Object.assign(Object.create(sim.hunter), { state: 'hunt', x: x + 6, z: z - 12, marks: [{ x, z, t: 0.5 }], charge: 1, dread: 0.5 }) }) as Sim;
-    this.title = false; this.draw(stage, 1 / 60, false); this.play([{ t: 'break', x, z, el: 'fire' }, { t: 'bolt', x, z, x2: x + 5, z2: z }, { t: 'blast', x, z, r: 3 }] as unknown as Ev[], stage);
-    for (const m of mages) (m as { state: string }).state = 'patrol'; stage.car.crouch = true; // 視線扇形只有巡邏中才有
+    this.title = false; mages.forEach((m, i) => { const q = m as Mage; if (i % 2) q.point = true; else q.raid = { sack: [] } as unknown as Mage['raid']; }); this.draw(stage, 1 / 60, false); /* 一半有大巫師的防護罩和光束，一半是隊長的護盾，兩種都要先演過 */ this.play([{ t: 'break', x, z, el: 'fire' }, { t: 'bolt', x, z, x2: x + 5, z2: z }, { t: 'blast', x, z, r: 3 }] as unknown as Ev[], stage);
+    for (const m of mages) Object.assign(m, { state: 'stun', t: 1 }); this.draw(stage, 1 / 60, false); /* 暈住的星星 */ for (const m of mages) (m as { state: string }).state = 'patrol'; stage.car.crouch = true; // 視線扇形只有巡邏中才有
     const target = this.composer.readBuffer, r = this.renderer; this.draw(stage, 1 / 60, false); r.setRenderTarget(target); r.compile(this.scene, this.camera); r.setRenderTarget(null); // 先一次送出去編譯，瀏覽器可以同時編好幾個
     this.all = true; this.draw(stage, 1 / 60); this.all = false;
     for (const p of r.info.programs ?? []) if (!this.kept.has(p)) { this.kept.add(p); p.usedTimes++; } // 東西收掉時，編譯好的程式留著
@@ -115,7 +116,9 @@ export class View {
   /** 畫質：ao 是角落陰影，every 是陰影隔幾格更新一次 */
   quality(q: { ao: boolean; every: number }) { if (this.ao) this.ao.enabled = q.ao; this.every = q.every; }
   private every = 1; private ao?: OcclusionPass; touch = false; private tock = 0; private wide = 1; private high = 1;
-  resize(scale = Math.min(devicePixelRatio, 1.5)) { const c = this.renderer.domElement, w = this.wide = c.clientWidth || innerWidth, h = this.high = c.clientHeight || innerHeight; this.renderer.setPixelRatio(scale); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(scale); this.composer.setSize(w, h); this.bloom.setSize(w * scale / 2, h * scale / 2); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  /** 手機直拿：lift 是畫面中心往上移幾點，讓車待在上半部；far 是鏡頭拉遠幾倍，抵銷畫面變高造成的放大。橫拿和電腦是 0 和 1 */
+  lift = 0; far = 1;
+  resize(scale = Math.min(devicePixelRatio, 1.5)) { const c = this.renderer.domElement, w = this.wide = c.clientWidth || innerWidth, h = this.high = c.clientHeight || innerHeight; this.renderer.setPixelRatio(scale); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(scale); this.composer.setSize(w, h); this.bloom.setSize(w * scale / 2, h * scale / 2); this.camera.aspect = w / h; if (this.lift) this.camera.setViewOffset(w, h, 0, this.lift, w, h); else this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); (this.scene.fog as T.FogExp2).density = 0.0075 / this.far; }
 
   // ---------- 場景 ----------
   private terrain(world: World) {
@@ -273,8 +276,22 @@ export class View {
   }
   /** 領地：兩側是工具棚和料堆，四角的燈柱撐著鏡面偽裝網的邊，地上一圈燈標出範圍。中間留空，不擋視線 */
   private edge = new T.MeshBasicMaterial({ color: 0x7ff6ff });
+  private homeLamp = new T.MeshBasicMaterial({ color: new T.Color(0xffb45a).multiplyScalar(1.4) }); private lampGlow: T.Sprite[] = []; private torches: T.Sprite[] = []; private sacks: T.Group[] = []; private pile!: T.Mesh;
+  /** 領地遇襲的畫面：燈轉紅、下一組人的火把、料堆的圈、扛在背上的箱子 */
+  private drawRaid(sim: Sim, time: number, shine: (x: number, y: number, z: number, col: number, p: number) => void) {
+    if (!this.pile) {
+      this.pile = new T.Mesh(new T.RingGeometry(1.7, 2, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffc34d, transparent: true, opacity: 0.8, depthWrite: false, fog: false })); this.scene.add(this.pile);
+      for (let i = 0; i < 4; i++) { const s = this.glow(0xff7a2a, 3); s.material.fog = false; this.scene.add(s); this.torches.push(s); }
+      for (let i = 0; i < 13; i++) { const g = new T.Group(), box = new T.Mesh(boxGeo(0.95, 0.8, 0.8, 0.6), lit(surf(this.tex.wood))), band = new T.Mesh(new T.BoxGeometry(0.98, 0.2, 0.84), new T.MeshBasicMaterial({ color: 0xffd24a })); box.castShadow = true; g.add(box, band); this.scene.add(g); this.sacks.push(g); }
+    }
+    const R = sim.raid, on = R.on && !this.title, blink = time % 0.9 < 0.5, red = on ? blink ? 0xff3a1c : 0x8a1c0c : 0xffb45a; this.homeLamp.color.setHex(red).multiplyScalar(1.4); for (const s of this.lampGlow) s.material.color.setHex(on ? red : 0xffa04a);
+    const n = on ? R.next : null, k = n ? Math.min(1, n.t / (R.state === 'omen' ? C.raid.omen : C.raid.warn)) : 0; this.torches.forEach((s, i) => { s.visible = !!n; if (!n) return; const a = Math.atan2(n.x - home.x, n.z - home.z), d = k * 9, x = n.x + Math.sin(a) * d + Math.cos(a) * (i - 1.5) * 1.7, z = n.z + Math.cos(a) * d - Math.sin(a) * (i - 1.5) * 1.7; s.position.set(x, ground(x, z) + 2.6 + Math.sin(time * 5 + i * 2) * 0.25, z); s.scale.setScalar(2.6 + Math.random() * 0.8); }); if (n) shine(n.x, 4, n.z, 0xff6a22, 40);
+    const busy = R.foes.some(m => m.raid!.grab > 0); this.pile.visible = on; this.pile.position.set(stash.x, ground(stash.x, stash.z) + 0.3, stash.z); this.pile.scale.setScalar(busy ? 1 + Math.sin(time * 12) * 0.12 : 1); (this.pile.material as T.MeshBasicMaterial).color.setHex(busy ? 0xff3a1c : 0xffc34d);
+    const got = R.foes.filter(m => m.raid!.sack.length); this.sacks.forEach((g, i) => { const m = got[i]; g.visible = !!m; if (m) { g.position.set(m.x - dirX(m.yaw) * 0.7, ground(m.x, m.z) + 1.9 + Math.sin(time * 9 + i) * 0.08, m.z - dirZ(m.yaw) * 0.7); g.rotation.y = m.yaw; shine(m.x, 3, m.z, 0xffd24a, 18); } });
+  }
   private homestead() {
-    const g = this.camp, wood = lit(surf(this.tex.wood)), metal = lit(surf(this.tex.metal)), dark = lit(surf(this.tex.dark)), warm = new T.MeshBasicMaterial({ color: new T.Color(0xffb45a).multiplyScalar(1.4) }), cyan = new T.MeshBasicMaterial({ color: 0x7ff6ff });
+    this.lampGlow = [];
+    const g = this.camp, wood = lit(surf(this.tex.wood)), metal = lit(surf(this.tex.metal)), dark = lit(surf(this.tex.dark)), warm = this.homeLamp, cyan = new T.MeshBasicMaterial({ color: 0x7ff6ff });
     const box = (m: T.Material, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rz = 0) => { const wx = home.x + x, wz = home.z + z, o = new T.Mesh(boxGeo(w, h, d, 0.6), m); o.position.set(wx, ground(wx, wz) + y, wz); o.rotation.set(0, ry, rz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     // 西側：工具棚，斜屋頂，裡面有工作台和亮著的工具牆
     for (const z of [-2.6, 3.6]) { box(wood, 0.3, 3.6, 0.3, -7.2, 1.6, z); box(wood, 0.3, 4.4, 0.3, -10.4, 2, z); } box(metal, 4.4, 0.14, 7.4, -8.8, 3.9, 0.5, 0, -0.22); box(wood, 0.2, 3, 6.4, -10.4, 1.7, 0.5); box(dark, 1.3, 0.2, 4.6, -9.3, 1.2, 0.6); for (const z of [-1.4, 2.6]) box(metal, 1, 1.2, 0.3, -9.3, 0.5, z);
@@ -283,7 +300,7 @@ export class View {
     box(wood, 1.6, 1.2, 1.6, 9.2, 0.5, -2.6, 0.3); box(wood, 1.2, 1, 1.2, 9.5, 1.6, -2.8, 0.8); box(metal, 1.4, 1, 1.4, 10.6, 0.4, -1.4, 1.1); for (let i = 0; i < 3; i++) { const w = new T.Mesh(new T.TorusGeometry(0.75, 0.32, 10, 20), dark); w.rotation.x = Math.PI / 2; w.position.set(home.x + 8.2, ground(home.x + 8.2, home.z - 0.6) + 0.35 + i * 0.6, home.z - 0.6); w.castShadow = true; g.add(w); }
     box(metal, 0.4, 5.4, 0.4, 10.8, 2.4, -3.4); box(metal, 4.2, 0.3, 0.3, 9, 5, -3.4);
     // 四角燈柱，中間垂著一小段偽裝網
-    for (const [x, z] of [[-6.2, -5.4], [6.2, -5.4], [-6.2, 6], [6.2, 6]]) { box(wood, 0.22, 4.4, 0.22, x, 2, z); const l = box(warm, 0.55, 0.65, 0.55, x, 4.4, z); l.castShadow = false; const s = this.glow(0xffa04a, 5); s.position.copy(l.position); g.add(s); }
+    for (const [x, z] of [[-6.2, -5.4], [6.2, -5.4], [-6.2, 6], [6.2, 6]]) { box(wood, 0.22, 4.4, 0.22, x, 2, z); const l = box(warm, 0.55, 0.65, 0.55, x, 4.4, z); l.castShadow = false; const s = this.glow(0xffa04a, 5); s.position.copy(l.position); g.add(s); this.lampGlow.push(s); }
     for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, o = box(i % 4 ? this.edge : warm, 0.5, 0.07, 0.12, Math.cos(a) * home.r, 0.12, Math.sin(a) * home.r, -a + Math.PI / 2); o.castShadow = false; }
     this.land.add(g);
   }
@@ -300,6 +317,34 @@ export class View {
     // 抓住龍捲風的進度圈：一格一格亮起來，滿了就打散
     this.grip = new T.Group(); for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, b = new T.Mesh(new T.BoxGeometry(0.5, 0.22, 0.3), line(0xffffff)); b.position.set(Math.cos(a) * 3.4, 0, Math.sin(a) * 3.4); b.rotation.y = -a + Math.PI / 2; this.grip.add(b); } this.scene.add(this.grip);
     this.arrow = new T.Group(); for (let i = 0; i < 9; i++) { const b = new T.Mesh(new T.BoxGeometry(0.22 - i * 0.012, 0.05, 0.7), line(0xffffff, 0.9 - i * 0.08)); b.position.z = -1.2 - i * 1.15; this.arrow.add(b); } for (const s of [-1, 1]) { const b = new T.Mesh(new T.BoxGeometry(0.2, 0.05, 1.1), line(0xffffff)); b.position.set(s * 0.35, 0, -11.2); b.rotation.y = s * 0.75; this.arrow.add(b); } this.scene.add(this.arrow);
+  }
+  /** 大巫師給的防護罩：一整顆邊緣發亮的光球，沒有符文，和隊長的護盾分得開。children 依序是光球、地上的圈 */
+  private domeGeo = new T.SphereGeometry(2.5, 28, 18); private hoopGeo = new T.RingGeometry(2.45, 2.75, 48).rotateX(-Math.PI / 2);
+  private dome(color: number) {
+    const g = new T.Group(), rim = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { tint: { value: new T.Color(color) }, hit: { value: 0 }, time: { value: 0 } },
+      vertexShader: 'varying vec3 n; varying vec3 e; varying float h; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); h = position.y; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform vec3 tint; uniform float hit; uniform float time; varying vec3 n; varying vec3 e; varying float h; void main() { float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 2.2), w = smoothstep(0.86, 1.0, sin(h * 5.0 - time * 2.5)); vec3 c = mix(tint, vec3(1.0), f * 0.35 + hit * 0.5); gl_FragColor = vec4(c, 0.16 + f * 1.1 + w * 0.12 + hit * 0.5); }' });
+    g.add(new T.Mesh(this.domeGeo, rim), new T.Mesh(this.hoopGeo, new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, blending: T.AdditiveBlending }))); g.children[1].position.y = -1.45; return g;
+  }
+  /** 照著車的聚光燈：一律白光，法杖那頭細而亮、車子這頭寬而淡，不閃爍，才不會像在施法 */
+  private rayGeo = (() => { const g = new T.CylinderGeometry(1, 0.1, 1, 20, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), p = g.attributes.position, l: number[] = []; for (let i = 0; i < p.count; i++) { const k = 1 - 0.72 * p.getZ(i); l.push(k, k, k); } g.setAttribute('color', new T.Float32BufferAttribute(l, 3)); return g; })();
+  private ray() { const g = new T.Group(); for (const [o, w] of [[0.16, 2.5], [0.14, 1.5]]) { const m = new T.Mesh(this.rayGeo, new T.MeshBasicMaterial({ color: 0xf4f6ff, vertexColors: true, transparent: true, opacity: o, depthWrite: false, blending: T.AdditiveBlending, fog: false })); m.userData.w = w; m.frustumCulled = false; g.add(m); } return g; }
+  /** 聚光燈照在車子周圍地上的一圈白光，大家共用一個 */
+  private pool0?: T.Mesh;
+  /** 大巫師要來和在場時，小魔法師的防護罩和光束 */
+  private drawCalled(sim: Sim, time: number, dt: number) {
+    const c = sim.car, on = !this.title, y = this.car.body.position.y + 0.6; let lit = 0;
+    if (!this.pool0) { this.pool0 = new T.Mesh(new T.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.tex.glow, color: 0xf4f6ff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false })); this.scene.add(this.pool0); }
+    for (const m of sim.mages) {
+      let d = this.domes.get(m.id); if (!on || !sim.warded(m)) { if (d) { this.scene.remove(d); this.domes.delete(m.id); } }
+      else { if (!d) { d = this.dome(elementInfo[m.el].color); this.domes.set(m.id, d); this.scene.add(d); } const hit = d.userData.hit = Math.max(0, (d.userData.hit ?? 0) - dt * 4), grow = d.userData.grow = Math.min(1, (d.userData.grow ?? 0) + dt * 3), u = ((d.children[0] as T.Mesh).material as T.ShaderMaterial).uniforms; d.visible = sim.spots(m.x, m.z) || sim.senses(m) || !!m.point; d.position.set(m.x, ground(m.x, m.z) + 1.7, m.z); d.scale.setScalar(grow * (1 + hit * 0.12)); u.hit.value = hit; u.time.value = time; }
+      let b = this.rays.get(m.id); if (!on || !m.point) { if (b) { this.scene.remove(b); this.rays.delete(m.id); } continue; }
+      if (!b) { b = this.ray(); this.rays.set(m.id, b); this.scene.add(b); }
+      this.mages.get(m.id)!.gem.getWorldPosition(P); const len = Math.hypot(c.x - P.x, y - P.y, c.z - P.z), k = b.userData.k = Math.min(1, (b.userData.k ?? 0) + dt * 2.5); b.position.copy(P); b.lookAt(c.x, y, c.z); // 光束先從法杖伸出來，再照到車上
+      for (const q of b.children) q.scale.set(q.userData.w, q.userData.w, len * k); lit += k;
+    }
+    this.pool0.visible = lit > 0; this.pool0.position.set(c.x, ground(c.x, c.z) + 0.7, c.z); (this.pool0.material as T.MeshBasicMaterial).opacity = Math.min(0.5, 0.26 + lit * 0.06) * Math.min(1, lit);
+    for (const l of [this.domes, this.rays]) for (const [id, o] of l) if (!sim.mages.some(m => m.id === id)) { this.scene.remove(o); l.delete(id); }
   }
   /** 護盾的模型：children 依序是殼、外圈符文、內圈符文 */
   private ward(color: number) {
@@ -405,7 +450,11 @@ export class View {
       else if (e.t === 'cloak') f.add(e.x, y + 1, e.z, 0x9ff4ff, { n: 30, speed: 2, up: 1.5, life: 0.5, size: 0.1, spread: 3 });
       else if (e.t === 'soakUp') f.add(e.x, y, e.z, 0x8fd4ff, { n: 26, speed: 4, up: 3, g: 6, life: 0.5 });
       else if (e.t === 'block') { const col = elementInfo[e.el].color; f.add(e.x, y + 1, e.z, col, { n: 60, speed: 12, up: 3, life: 0.4, size: 0.22, spread: 2 }); this.shake = 0.7; const g = this.nearShield(e.x, e.z, sim); if (g) g.userData.hit = 1; }
+      else if (e.t === 'ward') { const g = this.domes.get(e.id); if (g) g.userData.hit = 1; f.add(e.x + (c.x - e.x) * 0.15, y + 0.8, e.z + (c.z - e.z) * 0.15, elementInfo[e.el].color, { n: e.ram ? 40 : 5, speed: e.ram ? 10 : 5, up: 2, life: 0.35, size: 0.18, spread: 1 }); if (e.ram) this.shake = 0.5; }
       else if (e.t === 'break') { const col = elementInfo[e.el].color; this.shake = Math.max(this.shake, 0.9); this.shatter(e.x, y + 0.6, e.z, col); f.add(e.x, y + 1, e.z, col, { n: 90, speed: 15, up: 6, g: 9, life: 0.8, size: 0.26, spread: 2.4 }); f.add(e.x, y + 1, e.z, 0xffffff, { n: 40, speed: 10, up: 4, g: 9, life: 0.6, size: 0.16, spread: 2 }); }
+      else if (e.t === 'raidLoot') f.add(e.x, y + 1, e.z, 0xff5a32, { n: 30, speed: 5, up: 5, g: 8, life: 0.8, size: 0.2, spread: 1.5 });
+      else if (e.t === 'raidSaved') f.add(e.x, y + 1, e.z, 0xffd24a, { n: 60, speed: 7, up: 8, g: 7, life: 1.2, size: 0.22, spread: 1.5 });
+      else if (e.t === 'raidEnd') { if (e.outcome !== 'fell') { this.shake = 0.5; for (const [i, col] of [0xffd24a, 0x7ff6ff, 0xffa04a, 0xfff0b0].entries()) f.add(home.x + (i % 2 ? 6 : -6), ground(home.x, home.z) + 5, home.z + (i < 2 ? -5 : 5), col, { n: 60, speed: 9, up: 11, g: 9, life: 1.8, size: 0.24, spread: 1 }); } }
       else if (e.t === 'home') for (const [n, el] of materials.entries()) for (let k = 0; k < Math.min(4, e.got[el]); k++) f.add(e.x, y + 2 + n * 0.3, e.z, matColor(el), { n: 16, speed: 5, up: 5, g: 6, life: 1, size: 0.18, spread: 2 });
       else if (e.t === 'charge') f.add(c.x, y + 1, c.z, 0xd9a8ff, { n: 40, speed: 7, up: 4, life: 0.5, size: 0.14 });
       else if (e.t === 'rattle') f.add(e.x, y + 1.6, e.z, 0xffd36b, { n: 2 + e.n, speed: 4, up: 3, g: 10, life: 0.35, size: 0.11, spread: 1.6 });
@@ -453,11 +502,12 @@ export class View {
     const c = sim.car, time = performance.now() / 1000, f = this.fx; this.car.update(sim, dt);
     const cy = ground(c.x, c.z), a = this.title ? this.titleYaw + Math.sin(time * 0.15) * 0.2 : this.yaw, cam = this.camera;
     if (this.title) { // 開始畫面：低角度看車
-      cam.position.set(c.x + dirX(a) * 24, cy + 8, c.z + dirZ(a) * 24); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + 1.5); const wide = this.renderer.domElement.clientWidth > 900 ? 3 : 0; cam.lookAt(c.x + Math.cos(a) * wide, cy + 2.7, c.z - Math.sin(a) * wide);
+      const back = this.far > 1 ? 31 : 24; cam.position.set(c.x + dirX(a) * back, cy + back / 3, c.z + dirZ(a) * back); // 直拿的畫面窄，退遠一點才看得到整台車
+      cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + 1.5); const wide = this.renderer.domElement.clientWidth > 900 ? 3 : 0; cam.lookAt(c.x + Math.cos(a) * wide, cy + 2.7, c.z - Math.sin(a) * wide);
     } else { // 遊戲中：固定方向的高處俯瞰，往準星那邊偏一點，看得更遠
       const lead = this.touch ? 0.32 : 0.16, most = this.touch ? 8 : 6, ax = T.MathUtils.clamp((this.aimPoint.x - c.x) * lead, -most, most), az = T.MathUtils.clamp((this.aimPoint.z - c.z) * lead, -most, most); // 手機畫面矮，多看一點敵人那邊
       this.focus.lerp(P.set(c.x + c.vx * 0.25 + ax, cy, c.z + c.vz * 0.25 + az), 1 - Math.exp(-dt * 5));
-      const flat = Math.cos(TILT) * this.zoom, sh = this.shake * this.shake * 2.2; cam.position.set(this.focus.x - dirX(a) * flat + (Math.random() - 0.5) * sh, this.focus.y + Math.sin(TILT) * this.zoom + (Math.random() - 0.5) * sh, this.focus.z - dirZ(a) * flat); cam.lookAt(this.focus.x, this.focus.y + 1, this.focus.z);
+      const away = this.zoom * this.far, flat = Math.cos(TILT) * away, sh = this.shake * this.shake * 2.2; cam.position.set(this.focus.x - dirX(a) * flat + (Math.random() - 0.5) * sh, this.focus.y + Math.sin(TILT) * away + (Math.random() - 0.5) * sh, this.focus.z - dirZ(a) * flat); cam.lookAt(this.focus.x, this.focus.y + 1, this.focus.z);
     }
     this.shake = Math.max(0, this.shake - dt * 1.3); cam.updateMatrixWorld();
     updateSight(sim, cam, cy, time, this.title, this.real);
@@ -475,9 +525,10 @@ export class View {
     for (const m of sim.mages) {
       let v = this.mages.get(m.id); if (!v) { v = new MageView(m.el, this.tex.glow); this.mages.set(m.id, v); this.scene.add(v.root); }
       v.root.visible = m.state !== 'hidden'; if (m.state === 'hidden' || (m.state === 'dead' && m.t > 1)) { v.root.visible = false; sight(m, false); continue; }
-      const charge = m.cast / C.spells[m.el].windup; v.root.position.set(m.x, ground(m.x, m.z), m.z); v.root.rotation.y = m.yaw; v.pose(m.state, charge, m.moving, time + m.id, m.t, dt); const seen = m.state === 'dead' || this.title || sim.spots(m.x, m.z); v.reveal(seen, sim.senses(m)); sight(m, seen || sim.senses(m));
+      const charge = m.cast / C.spells[m.el].windup; v.root.position.set(m.x, ground(m.x, m.z), m.z); v.root.rotation.y = m.yaw; v.pose(m.state, m.point ? 0.35 : charge, m.moving, time + m.id, m.t, dt); const seen = m.state === 'dead' || this.title || !!m.point || sim.spots(m.x, m.z) || (!!m.raid && Math.hypot(m.x - c.x, m.z - c.z) < 46); v.reveal(seen, sim.senses(m)); v.daze(m.state === 'stun' && (seen || sim.senses(m)) ? m.t : 0, time); sight(m, seen || sim.senses(m));
+      v.halo.material.color.setHex(m.point ? 0xf4f6ff : elementInfo[m.el].color); // 指路時法杖是白光
       if (!seen && charge <= 0) v.halo.scale.setScalar(1.1 + Math.sin(time * 2 + m.id) * 0.5); // 暗處只剩忽明忽暗的微光
-      if (m.state !== 'dead' && (seen || charge > 0)) { v.gem.getWorldPosition(P); shine(P.x, P.y, P.z, elementInfo[m.el].color, 12 + charge * 50); if (charge > 0 && Math.random() < 0.7) { const q = Math.random() * 6.28; f.add(P.x + Math.cos(q) * 1.3, P.y + (Math.random() - 0.5) * 1.6, P.z + Math.sin(q) * 1.3, elementInfo[m.el].color, { vx: -Math.cos(q) * 3, vz: -Math.sin(q) * 3, life: 0.4, size: 0.13 }); } }
+      if (m.state !== 'dead' && (seen || charge > 0)) { v.gem.getWorldPosition(P); shine(P.x, P.y, P.z, m.point ? 0xf4f6ff : elementInfo[m.el].color, 12 + charge * 50); if (charge > 0 && Math.random() < 0.7) { const q = Math.random() * 6.28; f.add(P.x + Math.cos(q) * 1.3, P.y + (Math.random() - 0.5) * 1.6, P.z + Math.sin(q) * 1.3, elementInfo[m.el].color, { vx: -Math.cos(q) * 3, vz: -Math.sin(q) * 3, life: 0.4, size: 0.13 }); } }
     }
     for (const [id, v] of this.mages) if (!sim.mages.some(m => m.id === id)) { this.scene.remove(v.root); this.mages.delete(id); }
     // 閃電預警線
@@ -522,7 +573,7 @@ export class View {
     this.cargo.forEach((g, i) => { g.visible = i < load.length && !this.title; if (!g.visible) return; ((g.children[1] as T.Mesh).material as T.MeshBasicMaterial).color.setHex(load[i]); const v = Math.min(1, Math.abs(c.v) / 9), q = time * (17 + i * 3) + i * 2; g.position.set((i % 2 ? 1 : -1) * (1.15 + (i > 3 ? -1.1 : 0)), 1.95 + Math.abs(Math.sin(q)) * 0.3 * v, [1.6, 1.6, 0.2, 0.2, 2.6, 2.6][i]); g.rotation.set(Math.sin(q * 0.7) * 0.22 * v, i * 0.7 + Math.sin(q * 0.31) * 0.2 * v, 0.12 * v + Math.cos(q * 0.8) * 0.25 * v); });
     // 中級魔法師的護盾：半透明的殼，外面兩圈轉動的符文
     for (const m of sim.mages) {
-      let o = this.shields.get(m.id); const on = m.shield && m.state !== 'dead' && m.state !== 'hidden' && !this.title; if (!on) { if (o) { this.scene.remove(o); this.shields.delete(m.id); } continue; }
+      let o = this.shields.get(m.id); const on = m.shield && !sim.warded(m) && m.state !== 'dead' && m.state !== 'hidden' && !this.title; if (!on) { if (o) { this.scene.remove(o); this.shields.delete(m.id); } continue; }
       if (!o) { o = this.ward(elementInfo[m.el].color); this.shields.set(m.id, o); this.scene.add(o); }
       const hit = o.userData.hit = Math.max(0, (o.userData.hit ?? 0) - dt * 3), seen = sim.spots(m.x, m.z) || sim.senses(m); o.visible = seen; o.position.set(m.x, ground(m.x, m.z) + 1.7, m.z); o.scale.setScalar(1 + hit * 0.18); o.children[0].rotation.y = time * 0.4; o.children[1].rotation.y = time * 1.1; o.children[2].rotation.y = -time * 0.8; ((o.children[0] as T.Mesh).material as T.MeshBasicMaterial).opacity = 0.16 + hit * 0.6;
       // 現在撞得破：護盾褪成蒼白、忽明忽暗，符文散開發抖，像快撐不住；平常維持原本的顏色
@@ -530,6 +581,7 @@ export class View {
       if (open) { ((o.children[0] as T.Mesh).material as T.MeshBasicMaterial).opacity = 0.07 + 0.05 * Math.sin(time * 14) + hit * 0.6; o.scale.setScalar(1.08 + 0.05 * Math.sin(time * 14)); for (const k of [1, 2]) { const g = o.children[k]; g.rotation.set((Math.random() - 0.5) * 0.16, k > 1 ? -time * 0.8 : time * 1.1, (Math.random() - 0.5) * 0.16); g.scale.setScalar(1.18 + Math.random() * 0.08); } } else for (const k of [1, 2]) { o.children[k].rotation.x = o.children[k].rotation.z = 0; o.children[k].scale.setScalar(1); } if (seen) shine(m.x, cy + 2, m.z, col, open ? 14 : 26);
     }
     for (const [id, o] of this.shields) if (!sim.mages.some(m => m.id === id)) { this.scene.remove(o); this.shields.delete(id); }
+    this.drawCalled(sim, time, dt);
     // 可撿的東西
     for (const p of sim.world.pickups) {
       let o = this.picks.get(p); if (p.taken) { if (o) { this.scene.remove(o); this.picks.delete(p); } continue; }
@@ -537,8 +589,8 @@ export class View {
       if (!o) { o = new T.Group(); const s = small ? 0.65 : 1.15, crate = new T.Mesh(boxGeo(s, s, s, 0.6), lit(surf(small ? this.tex.metal : this.tex.wood))), band = new T.Mesh(new T.BoxGeometry(s * 1.04, s * 0.22, s * 1.04), new T.MeshBasicMaterial({ color: col })); crate.castShadow = true; crate.add(band); const beam = new T.Mesh(new T.PlaneGeometry(small ? 0.5 : 1.3, small ? 4 : 13).translate(0, small ? 2 : 6.5, 0), new T.MeshBasicMaterial({ map: this.tex.shaft, color: col, transparent: true, opacity: small ? 0.25 : 0.5, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, blending: T.AdditiveBlending, fog: false })); beam.name = 'beam'; o.add(crate, beam); o.position.set(p.x, ground(p.x, p.z), p.z); this.picks.set(p, o); this.scene.add(o); }
       o.children[0].position.y = 0.9 + Math.sin(time * 2 + p.x) * 0.15; o.children[0].rotation.y = time; o.children[1].rotation.y = Math.atan2(this.camera.position.x - p.x, this.camera.position.z - p.z); if (!small) shine(p.x, 2, p.z, col, 14);
     }
-    const alarm = sim.hunter.hot && !this.title; this.edge.color.setHex(alarm ? time % 0.6 < 0.35 ? 0xff3a1c : 0x5a140a : 0x7ff6ff); // 被大巫師盯上：領地的燈圈變紅，藏不住了
-    shine(home.x - 6, 6, home.z - 1, 0xffa04a, 40); if (this.ram.visible) shine(c.x + dirX(c.yaw) * 5.4, cy + 1.2, c.z + dirZ(c.yaw) * 5.4, 0xff5a1c, 16 + Math.random() * 5); shine(home.x + 6, 6, home.z - 3, 0xffa04a, 34);
+    this.drawRaid(sim, time, shine); const alarm = (sim.hunter.hot || sim.raid.state === 'fight') && !this.title; this.edge.color.setHex(alarm ? time % 0.6 < 0.35 ? 0xff3a1c : 0x5a140a : 0x7ff6ff); // 被大巫師盯上：領地的燈圈變紅，藏不住了
+    const lamp = sim.raid.on && !this.title ? 0xff4a22 : 0xffa04a; shine(home.x - 6, 6, home.z - 1, lamp, 40); if (this.ram.visible) shine(c.x + dirX(c.yaw) * 5.4, cy + 1.2, c.z + dirZ(c.yaw) * 5.4, 0xff5a1c, 16 + Math.random() * 5); shine(home.x + 6, 6, home.z - 3, lamp, 34);
     this.gateGlow.visible = sim.gateOpen; if (sim.gateOpen) shine(sim.world.gate.x, 5, sim.world.gate.z, 0xff5a22, 45);
     glows.sort((p, q) => p.d - q.d); this.lights.forEach((l, i) => { const g = glows[i]; l.intensity = g ? g.p : 0; if (g) { l.position.set(g.x, g.y, g.z); l.color.setHex(g.c); } });
     for (const b of this.beams) if ((b.t -= dt) <= 0) this.drop(b.o); else b.o.visible = Math.random() < 0.8; this.beams = this.beams.filter(b => b.t > 0);
@@ -554,7 +606,7 @@ export class View {
   point(sim: Sim) {
     const d = P.set(this.cursor.x / this.wide * 2 - 1, 1 - this.cursor.y / this.high * 2, 0.5).unproject(this.camera).sub(this.camera.position).normalize(), o = this.camera.position; let t = 5; for (; t < 200 && o.y + d.y * t > ground(o.x + d.x * t, o.z + d.z * t) + 1; t += 0.5); this.aimPoint.set(o.x + d.x * t, 0, o.z + d.z * t);
     if (sim.hunter.here) { const p = this.project(sim.hunter.x, ground(sim.hunter.x, sim.hunter.z) + 4, sim.hunter.z); if (p && Math.hypot(p.x - this.cursor.x, p.y - this.cursor.y) < 70) this.aimPoint.set(sim.hunter.x, 0, sim.hunter.z); }
-    let best = 46; for (const m of sim.mages) { if (m.state === 'dead' || m.state === 'hidden' || !sim.spots(m.x, m.z)) continue; const p = this.project(m.x, ground(m.x, m.z) + 1.8, m.z), l = p ? Math.hypot(p.x - this.cursor.x, p.y - this.cursor.y) : 99; if (l < best) { best = l; this.aimPoint.set(m.x, 0, m.z); } }
+    let best = 46; for (const m of sim.mages) { if (m.state === 'dead' || m.state === 'hidden' || sim.warded(m) || !sim.spots(m.x, m.z)) continue; const p = this.project(m.x, ground(m.x, m.z) + 1.8, m.z), l = p ? Math.hypot(p.x - this.cursor.x, p.y - this.cursor.y) : 99; if (l < best) { best = l; this.aimPoint.set(m.x, 0, m.z); } }
     return Math.atan2(sim.car.x - this.aimPoint.x, sim.car.z - this.aimPoint.z);
   }
   /** 手機沒有游標：鏡頭往瞄準的方向稍微偏過去 */

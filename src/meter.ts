@@ -1,7 +1,7 @@
 /** 效能顯示：每秒幾格、最久的一格、目前畫質，以及每次停頓時程式正在做什麼。截圖就能看出原因。 */
 import type { Ev } from './sim';
 
-const doing: Partial<Record<Ev['t'], string>> = { appear: '魔法師出現', cast: '施法', bolt: '閃電', break: '護盾破了', block: '撞上護盾', ram: '衝撞', dash: '衝刺', kill: '打倒魔法師', pickup: '撿東西', home: '回領地', omen: '大巫師預兆', hunterCome: '大巫師到場', hunterSpot: '大巫師發現你', blast: '爆炸', topple: '掩體倒下', cloak: '迷彩', steam: '白霧', decoy: '殘影', die: '車壞掉', respawn: '重來', throw: '射回', counter: '接招成功', hunterStun: '大巫師停住', gateOpen: '石門打開' };
+const doing: Partial<Record<Ev['t'], string>> = { appear: '魔法師出現', cast: '施法', bolt: '閃電', break: '護盾破了', block: '撞上護盾', ram: '衝撞', dash: '衝刺', kill: '打倒魔法師', pickup: '撿東西', home: '回領地', omen: '大巫師預兆', hunterCome: '大巫師到場', hunterSpot: '大巫師發現你', blast: '爆炸', topple: '掩體倒下', cloak: '迷彩', steam: '白霧', decoy: '殘影', die: '車壞掉', respawn: '重來', throw: '射回', counter: '接招成功', hunterStun: '大巫師停住', gateOpen: '石門打開', raidOmen: '來襲預兆', raidGroup: '來襲的人到場', raidLoot: '材料被搬', raidEnd: '守家結束' };
 export interface Work { sim: number; draw: number; ui: number; programs: number; textures: number; models: number; heap: number; evs: Ev[]; quality: boolean }
 export class Meter {
   on = false; private times: number[] = []; private stalls: { at: number; ms: number; why: string }[] = []; private count = 0; private total = 0; private worst = 0; private next = 0; private prev: Work | null = null; private before: Work | null = null;

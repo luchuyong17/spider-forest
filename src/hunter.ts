@@ -33,11 +33,12 @@ export class Hunter {
   /** 現在每秒降多少，0 表示沒有在降 */
   get calming() { const S = C.stir; return this.state !== 'away' || this.quiet <= S.delay || this.stir <= 0 ? 0 : this.sim.car.disguise >= 1 ? S.calmHidden : S.calm; }
   /** 弄出動靜。他已經來了就不再累積 */
-  add(n: number) { if (this.state === 'away') { this.stir = Math.min(100, this.stir + n * (this.grace > 0 ? 0.4 : 1)); this.quiet = 0; } }
+  add(n: number) { if (this.sim.raid.on) return; if (this.state === 'away') { this.stir = Math.min(100, this.stir + n * (this.grace > 0 ? 0.4 : 1)); this.quiet = 0; } }
   /** 回到領地，動靜歸零。他已經來了就沒用 */
   hush() { if (this.state === 'away') this.stir = 0; }
   /** 他聽到聲音，會往那裡找 */
   hear(x: number, z: number, range: number) {
+    if (this.sim.raid.on) return;
     if (this.state === 'omen' && range > 30) this.lead = { x, z }; // 預兆時只有槍聲和衝刺會改變他要去的地方，慢慢開走沒關係
     if (this.state !== 'search' || Math.hypot(x - this.x, z - this.z) > range) return;
     this.lead = { x, z }; this.goal = { x, z }; this.pause = 0; if (this.alarm <= 0) { this.alarm = 3; this.t = Math.max(0, this.t - 1.5); } // 有新線索會多找一下，但不會沒完沒了
@@ -45,7 +46,7 @@ export class Hunter {
   /** 叫他來。x、z 是他會先去查看的地方 */
   summon(x = this.sim.car.x, z = this.sim.car.z, duel = false) {
     if (this.state !== 'away') return; this.duel = duel; const c = this.sim.car; this.state = 'omen'; this.t = 0; this.stir = 100; this.lead = { x, z };
-    this.place();
+    this.place(); for (const m of this.sim.mages) m.busy = C.hunter.fight && (m.state === 'alert' || m.state === 'stun'); // 這一刻正在跟你打的人會繼續打
     this.sim.events.push({ t: 'omen', x: this.x, z: this.z });
   }
   /** 選一個離玩家夠遠、又在森林裡的地方現身 */
@@ -70,6 +71,7 @@ export class Hunter {
       if (this.hp <= 0) { this.hp = 0; this.state = 'dead'; this.t = 0; this.marks = []; this.charge = this.volley = this.stir = 0; this.sim.events.push({ t: 'bossDown', x: this.x, z: this.z }); }
       return;
     }
+    if (this.here && !this.sim.modules.has('core')) this.sim.events.push({ t: 'resist', x: this.x, z: this.z }); // 沒有核心，打中也傷不了，讓畫面說清楚
     if (!this.here || this.state === 'stun' || (this.immune > 0 && !force)) return;
     if ((this.stagger += power) >= 100) { this.stagger = 0; this.immune = C.hunter.immune; this.state = 'stun'; this.t = this.sim.modules.has('core') ? C.boss.stun : C.hunter.stun; this.charge = this.volley = 0; this.sim.events.push({ t: 'hunterStun', x: this.x, z: this.z }); }
     else if (this.state === 'search') this.spot();
@@ -103,7 +105,7 @@ export class Hunter {
     if (see) { this.lost = 0; this.lead = { x: c.x + c.vx * 0.8, z: c.z + c.vz * 0.8 }; this.yaw = this.turn(yawTo(dx, dz), dt * 3); if (dist > H.keep) this.walk(c.x, c.z, H.run, dt); }
     else { this.lost += dt; const there = this.walk(this.lead.x, this.lead.z, H.run, dt); if ((there && this.lost > 1.2) || this.lost > 4) { this.state = 'search'; this.t = 0; this.sense = 0.3; this.pause = 1.8; this.charge = this.volley = 0; ev.push({ t: 'hunterLost', x: this.x, z: this.z }); this.wreck(); return; } }
     if (dist < H.shoveRange && this.shove <= 0 && c.dash <= 0) { // 靠太近會被震開
-      this.shove = 2.5; const a = yawTo(dx, dz); c.kx = dirX(a) * 22; c.kz = dirZ(a) * 22; c.v *= 0.3; this.sim.hurt(H.shoveDamage); ev.push({ t: 'blast', x: this.x, z: this.z, r: H.shoveRange }, { t: 'hurt', x: c.x, z: c.z });
+      this.shove = 2.5; const a = yawTo(dx, dz); c.kx = dirX(a) * 22; c.kz = dirZ(a) * 22; c.v *= 0.3; this.sim.hurt(H.shoveDamage, '大巫師震開'); ev.push({ t: 'blast', x: this.x, z: this.z, r: H.shoveRange }, { t: 'hurt', x: c.x, z: c.z });
     }
     // 兩種招式輪流：紅圈只能躲，連發火球接得住、可以打回去
     if (this.volley > 0 && (this.volleyT -= dt) <= 0) { this.volley--; this.volleyT = 0.42; const F = C.spells.fire, lead = dist / F.speed * 0.5, a = yawTo(dx + c.vx * lead, dz + c.vz * lead); this.sim.shoot('fire', this.x + dirX(a) * 2.5, this.z + dirZ(a) * 2.5, a, F.speed * 1.15, F.radius, 4.5, F.damage); }
@@ -120,7 +122,7 @@ export class Hunter {
       this.sim.events.push({ t: 'blast', x: m.x, z: m.z, r: H.blast });
       for (const o of [...this.sim.world.obstacles]) if (!fixed(o) && Math.hypot(o.x - m.x, o.z - m.z) < H.blast + o.r * 0.5) this.sim.topple(o);
       if (this.sim.catchMark(m)) continue; // 雙重網接住了
-      if (Math.hypot(c.x - m.x, c.z - m.z) < H.blast + 0.6 && c.dash <= 0) { this.sim.hurt(H.blastDamage); this.sim.events.push({ t: 'hurt', x: c.x, z: c.z }); }
+      if (Math.hypot(c.x - m.x, c.z - m.z) < H.blast + 0.6 && c.dash <= 0) { this.sim.hurt(H.blastDamage, '紅圈爆炸'); this.sim.events.push({ t: 'hurt', x: c.x, z: c.z }); }
     }
     this.marks = this.marks.filter(m => m.t > 0);
   }

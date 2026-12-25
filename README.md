@@ -18,6 +18,18 @@
 
 小魔法師的追擊在 `chase`（速度、包抄、跟丟後怎麼猜、多遠放棄）。機槍的角度是 `gun.arc`，單邊幾弧度；測試時可用 `ARC=90 npm run check` 暫時改。
 
+**領地遇襲在第二十八版先關掉**（這一章不要，之後可能放第二章）。`config.ts` 的 `raid.on` 改成 `true` 就整套打開，提示、標題說明和「試守」捷徑會一起回來（畫面上用 `data-raid` 標記）。
+
+大巫師要來和在場時的小魔法師：`config.ts` 的 `hunter` 有四個開關，`fight` 是正在交戰的繼續打（`m.busy`，在 `hunter.summon()` 決定），`point` 是其他人退開、用白色聚光燈照車，`ward` 是防護罩（什麼攻擊都打不動），`wake` 是大巫師暈住時的倒數圈。規則在 `sim.ts` 的 `called`、`warded()`、`aside()`，畫面在 `view.ts` 的 `drawCalled()`。
+
+改版時記得改 `main.ts` 的 `VERSION`，遊玩紀錄會用到。
+
+領地遇襲在 `src/raid.ts`，數值在 `config.ts` 的 `raid`：多吵才會來（`loud`）、分幾組人（`groups`）、血量、搬材料的快慢、最多被搬走幾成（`cap`）。一局最多三波（`waves` 有幾行就是幾波），中間要隔 `rest` 趟搜刮。車在守家時被打壞才算守輸，最後做的升級會受損（`sim.harm()`、`sim.broken`），花 1 份普通材料修好。`raid.drill(n)` 是標題畫面「試守第 n 波」用的。
+
+遊玩紀錄在 `src/log.ts`：把事件連同時間記成文字，存在瀏覽器裡，按「複製遊玩紀錄」取出。新增事件時，記得在那裡補一行。`npm run check raid` 會讓自動玩家用三種打法各守十次。
+
+小地圖在 `src/radar.ts`：形狀分種類、顏色只表示元素；`goal()` 決定現在要不要指路、指哪裡（一次一個，平常不指）。
+
 科技樹在 `src/tree.ts`：每個升級的名字、說明、要什麼材料。任兩條分支做到底才能做破咒核心（`core`）。能力本身的效果寫在 `sim.ts`，搜尋 `modules.has('名字')`；數值在 `config.ts` 的 veil、decoy、steam、cannon、twin、silent、jump。決戰的血量和節奏在 `boss`。
 
 ## 檔案
@@ -28,6 +40,7 @@
 | `src/tree.ts` | 材料和科技樹 | 照抄成 Resource |
 | `src/sim.ts` | 遊戲規則，完全不碰畫面 | 翻成 GDScript。座標同樣是 -Z 朝前、Y 朝上 |
 | `src/hunter.ts` | 大巫師的規則：動靜、預兆、搜索、追殺、離開 | 翻成 GDScript |
+| `src/raid.ts` | 領地遇襲的規則：預兆、分組進攻、搬材料、結果 | 翻成 GDScript |
 | `src/car.ts`（含避震腿） `src/mage.ts` `src/textures.ts` | 用程式拼出的模型和像素貼圖 | 重做，或匯出成 glTF |
 | `src/view.ts` | 場景、鏡頭、特效（Three.js） | 用 Godot 場景重做 |
 | `src/light.ts` | 森林光影、可視範圍的陰影、分區霧色 | 用 Godot 的 shader 和霧重做，算法可照抄 |
@@ -55,6 +68,13 @@
 
 ## 在自己電腦跑
 需要 Node.js。先 `npm install`，再 `npm run dev`（開發）、`npm run build`（建置）、`npm run check`（測規則，加上 rules、bots 或 patient 可以只跑其中一段）。
+
+手機直拿：`main.ts` 的 `fit()` 決定用直式版面（tall）還是把橫式畫面轉 90 度（turned，玩家選「橫拿玩」）。直式的排版在 `public/index.html` 最後的 `.tall`；`frame3d()` 讓車待在上半部，操作區高度要和 CSS 的 `--z` 一致。
+
+**畫面文字在第三十版精簡過**。教學只走 `main.ts` 的 `tip()`（每一則這輩子只出現一次，存在瀏覽器），接招的字在接成功過一次後只剩圖示（`known`），同一時間最多一則。
+遊玩中「沒有破咒核心，打不死」只寫在大巫師的名牌下面（`#boss-safe`）。新增提示前先想：畫面、聲音、圖示是不是已經說了。
+
+第三十一版：小巫師唱咒有讀條（`main.ts` 的 `.cast`），暈住時頭上有星星（`mage.ts` 的 `daze()`）；打開工作台會先 `unload()` 卸貨；移動速度是最早的 1.2 倍。
 
 ## 更新給朋友玩的網頁
 `docs/` 裡是建置好的網頁，GitHub Pages 會把它放到上面的網址。改完遊戲後執行 `npm run pages` 重新產生，再把 `docs/` 一起上傳。不要直接改 `docs/` 裡的檔案。

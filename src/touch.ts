@@ -20,9 +20,9 @@ export function wheel(sim: Sim, s: Stick, h: Hand): { x: number; y: number } {
   if (h.back) { const f = facing(sim); if (f !== null) x += clamp(f * 1.8, -0.8, 0.8) * (1 - Math.abs(x)); }
   return { x, y };
 }
-/** 倒車時車頭該對著誰：大巫師優先，不然是最近的、已經發現你的魔法師。回傳還差多少角度，沒有就是 null */
+/** 倒車時車頭該對著誰：有破咒核心時大巫師優先，不然是最近的、已經發現你的魔法師。回傳還差多少角度，沒有就是 null */
 function facing(sim: Sim): number | null {
-  const c = sim.car, l = targets(sim).filter(f => f.id === -1 || sim.mages.some(m => m.id === f.id && (m.state === 'alert' || m.state === 'stun'))).map(f => ({ off: wrap(yawTo(f.x - c.x, f.z - c.z) - c.yaw), d: f.id === -1 ? 0 : Math.hypot(f.x - c.x, f.z - c.z) })).filter(f => Math.abs(f.off) < 1.9).sort((a, b) => a.d - b.d);
+  const c = sim.car, l = targets(sim).filter(f => f.id === -1 || sim.mages.some(m => m.id === f.id && (m.state === 'alert' || m.state === 'stun'))).map(f => ({ off: wrap(yawTo(f.x - c.x, f.z - c.z) - c.yaw), d: f.id === -1 && sim.modules.has('core') ? 0 : Math.hypot(f.x - c.x, f.z - c.z) })).filter(f => Math.abs(f.off) < 1.9).sort((a, b) => a.d - b.d);
   return l[0]?.off ?? null;
 }
 
@@ -43,7 +43,7 @@ export const keyStick = (x: number, y: number, camera: number): Stick => ({ on: 
 /** 玩家現在看得到、也打得到的對象。藏在暗處的人不會因為自動瞄準而露餡 */
 export function targets(sim: Sim): Foe[] {
   const c = sim.car, l: Foe[] = [];
-  for (const m of sim.mages) { if (m.state === 'dead' || m.state === 'hidden') continue; const d = Math.hypot(m.x - c.x, m.z - c.z); if (d < C.gun.range - 4 && sim.blockAt(c.x, c.z, m.x, m.z, false) === 1 && (sim.spots(m.x, m.z) || sim.senses(m) || (m.state === 'alert' && d < C.vision.lamp * 0.88))) l.push(m); }
+  for (const m of sim.mages) { if (m.state === 'dead' || m.state === 'hidden' || sim.warded(m)) continue; const d = Math.hypot(m.x - c.x, m.z - c.z); if (d < C.gun.range - 4 && sim.blockAt(c.x, c.z, m.x, m.z, false) === 1 && (sim.spots(m.x, m.z) || sim.senses(m) || (m.state === 'alert' && d < C.vision.lamp * 0.88))) l.push(m); }
   const H = sim.hunter; if (H.here && Math.hypot(H.x - c.x, H.z - c.z) < C.gun.range) l.push({ id: -1, x: H.x, z: H.z }); return l;
 }
 
@@ -55,7 +55,7 @@ export function aim(sim: Sim, h: Hand, net: boolean): { yaw: number; foe: Foe | 
     const bolt = sim.mages.filter(m => m.el === 'bolt' && m.cast > 0.3 && sim.sees(m)).sort((a, b) => b.cast - a.cast)[0]; if (bolt && (yaw === null || (best > 12 && bolt.cast > C.spells.bolt.windup - 0.6))) yaw = to(bolt);
     if (yaw !== null) return { yaw, foe: null };
   }
-  const all = net || sim.orb, score = (f: Foe) => Math.abs(wrap(to(f) - c.yaw)) * (all ? 5 : 14) + far(f) - (f.id === h.mark ? 6 : 0) - (f.id === -1 ? 8 : 0); // 已經瞄著的人稍微優先，準星才不會跳來跳去
+  const all = net || sim.orb, score = (f: Foe) => Math.abs(wrap(to(f) - c.yaw)) * (all ? 5 : 14) + far(f) - (f.id === h.mark ? 6 : 0) - ((f.id === -1 && sim.modules.has('core')) || (sim.raid.on && sim.mages.some(m => m.id === f.id && m.raid?.sack.length)) ? 8 : 0); // 已經瞄著的人稍微優先，準星才不會跳來跳去
   const foe = targets(sim).filter(f => all || sim.inArc(to(f))).sort((a, b) => score(a) - score(b))[0] ?? null; h.mark = foe?.id ?? null;
   return { yaw: foe ? to(foe) : c.yaw, foe };
 }
