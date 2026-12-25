@@ -6,6 +6,7 @@ import type { Ev, Sim } from './sim';
 import { bandOf, home } from './world';
 
 const KEY = 'spider-forest-log', KEEP = 3, MAX = 900; // 最多留幾局、一局最多幾行
+const BOUNCE = 50; // 放開後這麼多毫秒內又按下，手指做不到，多半是滑鼠按鍵接觸不良
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const AREA = ['近處', '中段', '深處'], spell = (el: Element) => elementInfo[el].name;
 const END = { held: '全守住', partly: '被搬走一些', fell: '守輸' };
@@ -15,6 +16,15 @@ export class Log {
   private toll: Record<string, number> = {}; private pain: Record<string, number> = {}; private painAt = 0; private painT = 0; // 這一陣子被什麼打到
   private vain = 0; private dull = 0; private minute = 0; private span = { fight: 0, hide: 0, still: 0, drive: 0, frames: 0, real: 0, slow: 0, shots: 0 }; // 這一分鐘怎麼過的
   constructor() { try { const l = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(l)) this.old = l.filter(x => typeof x === 'string').slice(0, KEEP); } catch { /* 讀不到就從頭記 */ } }
+
+  /** 右鍵（重力網）實際收到的訊號，用來分辨是人放開的，還是滑鼠自己斷掉。held：這次按了幾毫秒；gap：放開多久後又按下 */
+  private net = { down: -1e9, up: -1e9, gap: 1e9, held: 0, skips: 0 };
+  press(at: number) { const n = this.net; n.gap = at - n.up; n.down = at; if (n.gap < BOUNCE) n.skips++; }
+  lift(at: number) { const n = this.net; n.up = at; n.held = at - n.down; }
+  private slip() {
+    const n = this.net, r = Math.round; if (this.sim.car.overheated > 0) return '網子過熱，龍捲風掙脫'; if (n.down < 0) return '龍捲風太早放開（手機按鈕）';
+    return `龍捲風太早放開（右鍵按了 ${r(n.held)} 毫秒${n.gap < 2000 ? `，按下前只放開 ${r(n.gap)} 毫秒` : ''}）`;
+  }
 
   /** 開新的一局。上一局玩超過十秒才留下來 */
   start(sim: Sim, head: string) {
@@ -43,7 +53,7 @@ export class Log {
   private bag(b: Record<string, number>) { return materials.filter(el => b[el]).map(el => `${materialName[el]}${b[el]}`).join('、') || '沒有'; }
   private status() {
     const s = this.sim, S = this.span, r = Math.round, all = Math.max(1, S.fight + S.hide + S.still + S.drive), k = (n: number) => r(n / all * 100);
-    this.note(`【每分鐘】${this.where()}｜車體 ${r(s.car.hp)}、能量 ${r(s.car.energy)}、動靜 ${r(s.hunter.stir)}、帶 ${s.load} 份｜這分鐘：打鬥 ${k(S.fight)}%、壓低 ${k(S.hide)}%、開車沒遇敵 ${k(S.drive)}%、停著 ${k(S.still)}%｜每秒 ${r(S.frames / Math.max(0.01, S.real))} 格，最久一格 ${r(S.slow * 1000)} 毫秒`); this.clear();
+    this.note(`【每分鐘】${this.where()}｜車體 ${r(s.car.hp)}、能量 ${r(s.car.energy)}、動靜 ${r(s.hunter.stir)}、帶 ${s.load} 份｜這分鐘：打鬥 ${k(S.fight)}%、壓低 ${k(S.hide)}%、開車沒遇敵 ${k(S.drive)}%、停著 ${k(S.still)}%｜每秒 ${r(S.frames / Math.max(0.01, S.real))} 格，最久一格 ${r(S.slow * 1000)} 毫秒${this.net.skips ? `｜右鍵斷掉又馬上接上 ${this.net.skips} 次` : ''}`); this.net.skips = 0; this.clear();
   }
   private event(e: Ev, all: Ev[]) {
     const s = this.sim, n = (t: string) => this.note(t), stir = `動靜 ${Math.round(s.hunter.stir)}`;
@@ -54,7 +64,7 @@ export class Log {
       case 'kill': n(`打倒${spell(e.el)}魔法師，${stir}${s.called ? '，大巫師來的時候' : ''}`); break;
       case 'counter': n(`接招成功：${spell(e.el)}`); break;
       case 'throw': n(`射回火球${e.grade === 'perfect' ? '（金色）' : ''}`); break;
-      case 'early': n('打石頭按太早'); break; case 'windSlip': n('龍捲風太早放開'); break; case 'overheat': n('網子過熱'); break; case 'empty': if (++this.span.shots === 1) n('能量不足，射不出來'); break;
+      case 'early': n('打石頭按太早'); break; case 'windSlip': n(this.slip()); break; case 'overheat': n('網子過熱'); break; case 'empty': if (++this.span.shots === 1) n('能量不足，射不出來'); break;
       case 'ram': n(e.boss ? '撞大巫師' : e.power ? '充能衝撞' : '普通衝撞'); break; case 'block': n('撞在護盾上'); break; case 'break': n(`打破${spell(e.el)}魔法師的護盾`); break;
       case 'pickup': n(`撿到${e.kind === 'repair' ? '修理包' : e.kind === 'cell' ? '電池' : `${materialName[e.kind]} ${e.n}`}，身上 ${s.load} 份`); break;
       case 'home': n(`回領地卸貨：${this.bag(e.got)}，當時動靜 ${Math.round(s.arrived)}，存量 ${this.bag(s.store)}`); break;

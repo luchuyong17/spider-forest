@@ -33,13 +33,16 @@ export const config = {
   },
   stone: { heat: 32, early: 0.6 },        // 沒有碎石鎚時打碎石頭增加的網熱；按太早時還會受到幾成傷害
   hammer: { active: 0.3, shards: 7, shardDamage: 14 },
-  /** 抓龍捲風：進到 reach 公尺內就會被網子抓住，再按住 hold 秒就打散，期間不受傷，車速剩 drive 成。有強化裝甲只要 armorHold 秒，還會順風加速 boostTime 秒 */
-  wind: { reach: 7, pin: 5, hold: 1.2, drive: 0.3, armorHold: 0.6, boostTime: 5 },
+  /** keep：放開後，進度保留幾秒，這段時間內再按住就接著算。改成 0 就回到第三十一版，一放開就從頭來。
+   *  抓龍捲風：進到 reach 公尺內就會被網子抓住，再按住 hold 秒就打散，期間不受傷，車速剩 drive 成。有強化裝甲只要 armorHold 秒，還會順風加速 boostTime 秒 */
+  wind: { reach: 7, pin: 5, hold: 1.2, drive: 0.3, armorHold: 0.6, boostTime: 5, keep: 1 },
   stealth: {
     sight: 27, halfAngle: 1.0, near: 5,   // near：這麼近一定會被察覺
     crouch: 0.5, fern: 0.15,              // 壓低車身、躲在蕨叢裡時，視距剩多少
     loseAfter: 4, searchTime: 11,       // 看不到你幾秒後從追擊變成搜索；搜索幾秒後放棄
-    ambushRange: 18, ambushDamage: 25, backstab: 70, back: 1.8, ambushStun: 1.8, // 這個距離內、對方沒發現你才算偷襲；從背後打更痛
+    ambushRange: 18, ambushDamage: 25, backstab: 70, // 這個距離內、對方沒發現你才算偷襲；從背後打更痛
+    back: Math.PI * 0.75,                 // 離他正前方超過幾弧度才算背後。0.75 乘 180 度 = 135 度，也就是正後方左右各 45 度，共 90 度。改小就放寬（第三十二版以前是 1.8，共約 154 度）
+    backStun: 1.8, ambushStun: 0.6,       // 背後偷襲暈幾秒；正面、側面偷襲只嚇一跳，暈幾秒（以前也是 1.8）。暈著時打倒他很安靜
     alarm: 16,                            // 一個發現你，多近的同伴會一起警覺
     scan: 30,                             // 壓低時能感應到多遠的魔法師
   },
