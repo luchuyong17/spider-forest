@@ -24,7 +24,8 @@ button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #title{inset:0 auto 0 0;width:min(480px,100%);padding:clamp(20px,5vh,56px) clamp(20px,4vw,56px);background:linear-gradient(90deg,#0c1614f2 60%,#0c161400);justify-content:safe center}
 h1{font-size:clamp(38px,5vw,52px);line-height:1.05;font-weight:900;margin:0}h2{font-size:32px;line-height:1.1;font-weight:900;margin:0}p{margin:0;max-width:34em}
 .keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:0;font-size:15px}.keys dt{font-weight:900;color:var(--gold)}.keys dd,.score dd{margin:0}
-#pause,#dead,#won{inset:0;margin:auto;width:min(520px,calc(100% - 32px));height:max-content;max-height:calc(100% - 32px);background:#0c1614f0;padding:28px 32px}
+body[data-chapter=forest] .ch2,body[data-chapter=village] .ch1{display:none!important}
+#pause,#dead,#won,#loot{inset:0;margin:auto;width:min(520px,calc(100% - 32px));height:max-content;max-height:calc(100% - 32px);background:#0c1614f0;padding:28px 32px}
 .score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;margin:0}.score dd{font-weight:700}
 #seed{font:inherit;font-weight:700;color:var(--ink);background:#ffffff12;border:0;border-bottom:2px solid #ffffff66;width:5.5em;min-height:44px;padding:8px 12px;font-variant-numeric:tabular-nums}#seed-form{display:grid;gap:6px}
 label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color:var(--red)}
@@ -73,8 +74,11 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
 .touch #app{--l:max(18px,var(--sl));--r:max(18px,var(--sr));--b:max(14px,var(--sb));--t:max(10px,var(--st))}
 .touch.playing #pad{display:block}
 #stick-zone{position:absolute;left:0;top:27%;bottom:0;width:44%;touch-action:none}
-#stick{position:absolute;left:calc(var(--l) + 78px);top:calc(100% - var(--b) - 74px);width:128px;height:128px;margin:-64px;border-radius:50%;background:#0c16144d;box-shadow:inset 0 0 0 2px #f3efe255;opacity:.6}#stick.on{opacity:1}
+#stick{position:absolute;left:calc(var(--l) + 78px);top:calc(100% - var(--b) - 74px);width:128px;height:128px;margin:-64px;border-radius:50%;background:#0c16144d;opacity:.75}#stick.on{opacity:1}
 #knob{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:#f3efe2b0}
+#zones{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:3}#zones .z-go{stroke:#9be11d}#zones .z-back{stroke:#ff9417}#zones .z-side{stroke:#9be11d}#stick[data-gear=back] .z-side{stroke:#ff9417}#stick[data-drive=car] .z-side{stroke:#3f86ff}#zones .z-wedge{fill:#2f6fe855;stroke:none}#zones .z-head{fill:#f3efe2b0}#zones .z-icon,#zones .z-icon .z-line{stroke:#f3efe2b0;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#stick[data-now=go] .z-go,#stick[data-now=back] .z-back,#stick[data-now=left] .z-side.z-left,#stick[data-now=right] .z-side.z-right{stroke-width:6}#stick[data-now=left] .z-wedge.z-left,#stick[data-now=right] .z-wedge.z-right{fill:#3f86ffb0}
+#stick[data-now=go] #knob{box-shadow:0 0 18px 4px #9be11d90}#stick[data-now=back] #knob{box-shadow:0 0 18px 4px #ff941790}#stick[data-now=left] #knob,#stick[data-now=right] #knob{box-shadow:0 0 18px 4px #3f86ffc0}
 .thumb{position:absolute;border-radius:50%;padding:0;font-size:16px;font-weight:900;line-height:1.2;background:#0c161480;box-shadow:inset 0 0 0 2px #f3efe280;touch-action:none;-webkit-touch-callout:none;text-shadow:0 1px 3px #000}.thumb:hover{background:#0c161480}
 .thumb.on,.thumb.held{background:#f3efe2d0;color:#0c1614;text-shadow:none}.thumb.off{opacity:.45}.thumb.now{box-shadow:inset 0 0 0 4px var(--gold);color:var(--gold)}.thumb.now.on{color:#0c1614}
 #t-fire{right:var(--r);bottom:var(--b);width:92px;height:92px;font-size:19px}#t-net{right:calc(var(--r) + 104px);bottom:var(--b);width:82px;height:82px}#t-dash{right:calc(var(--r) + 6px);bottom:calc(var(--b) + 104px);width:74px;height:74px}#t-low{right:calc(var(--r) + 92px);bottom:calc(var(--b) + 92px);width:64px;height:64px;font-size:15px}
@@ -91,7 +95,7 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
 .touch #floats b{font-size:14px}.touch #floats .big{font-size:18px}.touch #tags span{font-size:14px}.touch #tags strong{font-size:12px;line-height:14px}
 .touch .sheet{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;gap:12px}.turned .sheet{touch-action:none!important}
 .touch #title{width:min(460px,64%);padding:16px 20px 20px var(--l);justify-content:flex-start}.touch #title h1{font-size:34px}.touch #title p{font-size:14px}.touch .keys{font-size:14px;grid-template-columns:3em minmax(0,1fr)}
-.touch #pause,.touch #dead,.touch #won{padding:16px 22px;max-height:calc(100% - 20px)}.touch h2{font-size:24px}
+.touch #pause,.touch #dead,.touch #won,.touch #loot{padding:16px 22px;max-height:calc(100% - 20px)}.touch h2{font-size:24px}
 .touch #shop{padding:10px var(--r) 14px var(--l);gap:8px}.touch #shop header{position:sticky;top:-10px;z-index:1;background:#0c1614;margin-top:-10px;padding:10px 0 6px;flex-wrap:nowrap;gap:14px}.touch #shop header h2{white-space:nowrap;font-size:19px}.touch #shop-store{gap:3px 10px}.touch #shop-store .chip{font-size:13px}.touch #leave{font-size:16px;padding:8px 20px;white-space:nowrap}.touch #shop-note{font-size:13px;min-height:0}
 .touch #shop-tree{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.touch #shop-tree section{gap:7px}.touch #shop-tree h3{font-size:16px}.touch #shop-tree section>p{display:none}.touch .node{padding:9px;min-height:0;gap:4px;touch-action:inherit}.touch .node>b{font-size:15px}.touch .node>span,.touch .node em{font-size:13px;line-height:1.4}.touch .node .chip{font-size:13px;gap:4px}.touch .node div{gap:4px 8px}
 .touch #shop-core .node{grid-template:none;gap:4px}
@@ -111,14 +115,14 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
 .tall #meter{top:calc(var(--t) + 150px);max-width:70%}
 .tall #title{inset:0;width:100%;padding:min(300px,38vh) 20px calc(var(--b) + 16px);background:linear-gradient(#0c161400 24vh,#0c1614f2 min(300px,38vh))}
 .tall #shop header{flex-wrap:wrap;gap:6px 14px}.tall #shop-store{order:3;width:100%}.tall #shop{padding-top:var(--t)}.tall #shop header{top:calc(var(--t) * -1);margin-top:calc(var(--t) * -1);padding-top:var(--t)}.tall #shop-tree{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}
-.tall #won .score{font-size:15px}
+.tall #won .score,.tall #loot .score{font-size:15px}
 @media(prefers-reduced-motion:reduce){#floats b,#hurt.on{animation-duration:.01s;animation-delay:.6s}#hurt.on{animation:none}}
 </style>
 </head>
-<body>
+<body data-chapter="forest">
 <div id="app">
 <canvas id="stage" tabindex="-1" aria-label="蜘蛛車森林遊戲畫面"></canvas>
-<div id="load" role="status">正在長出森林</div>
+<div id="load" role="status">正在長出地圖</div>
 <div id="tags"></div><div id="floats"></div>
 <div id="hud" hidden>
   <div id="hurt"></div><div id="cross"></div>
@@ -142,25 +146,27 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
 </div>
 <pre id="meter" hidden></pre>
 <div id="pad">
-  <div id="stick-zone"><div id="stick"><i id="knob"></i></div></div>
+  <div id="stick-zone"><div id="stick"><svg id="zones" viewBox="-64 -64 128 128" aria-hidden="true"></svg><i id="knob"></i></div></div>
   <button id="t-low" class="thumb" aria-label="壓低">壓低</button><button id="t-dash" class="thumb" aria-label="衝刺">衝刺</button><button id="t-net" class="thumb" aria-label="接招"><span id="t-net-text">接招</span></button><button id="t-fire" class="thumb" aria-label="射擊">射擊</button>
   <button id="t-shop" hidden>工作台</button><button id="t-pause" aria-label="暫停">暫停</button>
 </div>
 <section id="title" class="sheet" hidden>
-  <h1>蜘蛛車森林</h1>
-  <p>你是這裡唯一的機械師，他們在獵捕你。打倒魔法師會掉材料，帶回領地就能換成車子的升級。越往深處，魔法師越強，掉的材料也越多。開槍、衝撞、身上的材料都會留下動靜，動靜滿了，大巫師就會來。<span data-raid hidden>帶著材料吵吵鬧鬧回家，也會有一隊魔法師跟來搶，一局最多三波。車在守家時被打壞，最後做的升級會受損，要花材料修。</span></p>
-  <p class="rule"><b>大巫師一開始打不死，被他盯上就逃。</b>把工作台上任兩條分支做到底，再做最下面的破咒核心，就能到石門前打贏他，離開這片森林。</p>
+  <h1>蜘蛛車森林<span class="ch2"><br>第二章試玩</span></h1>
+  <p class="ch2">倉庫裡有一張升級的藍圖，偷到手、帶回領地，車子馬上就裝得上。開到箱子旁邊停下來就會拆，拆越久越大聲；看守走近就壓低，展開迷彩躲好，等他走開再繼續。</p>
+  <p class="rule ch2"><b>有人在打你的時候，箱子會鎖住。</b>得手之後鐘會響，箱子的封印亮著時領地也藏不住你。撐到封印熄掉、甩掉大巫師，再開回家。</p>
+  <p class="ch1">你是這裡唯一的機械師，他們在獵捕你。打倒魔法師會掉材料，帶回領地就能換成車子的升級。越往深處，魔法師越強，掉的材料也越多。開槍、衝撞、身上的材料都會留下動靜，動靜滿了，大巫師就會來。<span data-raid hidden>帶著材料吵吵鬧鬧回家，也會有一隊魔法師跟來搶，一局最多三波。車在守家時被打壞，最後做的升級會受損，要花材料修。</span></p>
+  <p class="rule ch1"><b>大巫師一開始打不死，被他盯上就逃。</b>把工作台上任兩條分支做到底，再做最下面的破咒核心，就能到石門前打贏他，離開這片森林。</p>
   <div><button id="go" class="main">開始</button> </div>
   <div class="row" id="lay" role="group" aria-label="手機拿法" hidden><button data-lay="tall">直拿玩</button><button data-lay="wide">橫拿玩</button></div>
   <div class="row" role="group" aria-label="直接試守領地" data-raid hidden><button data-drill="1">試守第一波</button><button data-drill="2">試守第二波</button><button data-drill="3">試守第三波</button></div>
   <div class="row" id="title-log" hidden><button data-log>複製上次的遊玩紀錄</button></div>
   <p class="aside" data-raid hidden>「試守」會開新的一局，車子先裝好那時候大概會有的升級，魔法師馬上就來。</p>
-  <form id="seed-form"><label for="seed">森林編號：每局都會換，輸入舊的就能重玩同一片</label><div class="row"><input id="seed" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"><button>長出這片</button><button type="button" id="reroll">換一片</button></div></form>
+  <form id="seed-form"><label for="seed"><span class="ch1">森林編號：每局都會換，輸入舊的就能重玩同一片</span><span class="ch2">村莊編號：每局都會換，輸入舊的就能重玩同一座</span></label><div class="row"><input id="seed" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"><button>長出這個</button><button type="button" id="reroll">換一個</button></div></form>
   <dl class="keys fingers"><dt>左手</dt><dd id="how-stick"></dd><dt>射擊</dt><dd>按住連射，自動瞄準車頭前方 120 度裡的人。往後拉搖桿就能邊退邊打，車頭會對著敵人</dd><dt>接招</dt><dd>按住接住飛來的魔法，會自動轉向它。火球繞到金色那段時放開，就射回去</dd><dt>衝刺</dt><dd>閃招。接到招、車頭燒紅時，對著人按就是充能衝撞</dd><dt>壓低</dt><dd>按一下壓低，再按一下恢復。停住會展開鏡面迷彩，繞到背後開槍最痛</dd></dl>
   <dl class="keys typed">
-    <dt>WASD</dt><dd id="how-keys"></dd><dt>滑鼠</dt><dd>瞄準，滾輪拉近拉遠</dd><dt>左鍵</dt><dd>機槍，只能射車頭前方 120 度，從背後偷襲最痛</dd><dt>右鍵</dt><dd>反制所有魔法，一次只能接一招。接到會補能量，下一次衝撞更痛、車也不受損。按住時車速減半</dd><dt>Shift 按住</dt><dd>壓低，看見視線範圍。停住會展開鏡面迷彩</dd><dt>空白鍵</dt><dd>衝刺閃招，可以連衝三次。也能撞飛魔法師，但車會受損、很吵</dd><dt>E</dt><dd>在領地裡打開工作台</dd><dt>Z、C</dt><dd>轉動鏡頭</dd>
+    <dt>WASD</dt><dd id="how-keys"></dd><dt>滑鼠</dt><dd>瞄準，滾輪拉近拉遠</dd><dt>左鍵</dt><dd>機槍，只能射車頭前方 120 度，從背後偷襲最痛</dd><dt>右鍵</dt><dd>反制所有魔法，一次只能接一招。接到會補能量，下一次衝撞更痛、車也不受損。按住時車速減半</dd><dt>Shift 按住</dt><dd>壓低，看見視線範圍。停住會展開鏡面迷彩</dd><dt>空白鍵</dt><dd>衝刺閃招，可以連衝三次。也能撞飛魔法師，但車會受損、很吵</dd><dt class="ch1">E</dt><dd class="ch1">在領地裡打開工作台</dd><dt>Z、C</dt><dd>轉動鏡頭</dd>
   </dl>
-  <div class="row" role="group" aria-label="開車方向"><button data-push="0">方向看車頭</button><button data-push="1">方向看螢幕</button></div>
+  <div class="row" role="group" aria-label="開車方式"><button data-drive="screen">看螢幕</button><button data-drive="car">看車頭</button></div>
   <div class="row" role="group" aria-label="畫面風格"><button data-real="0">像素版</button><button data-real="1">寫實版</button></div>
   <div class="row paints" role="group" aria-label="塗裝"></div>
 </section>
@@ -171,12 +177,12 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
   <div><p class="aside">小地圖：顏色是魔法的種類，有地方該去時會閃，下面寫著去做什麼</p><div id="legend"></div></div>
   <div class="row" role="group" aria-label="畫面風格"><button data-real="0">像素版</button><button data-real="1">寫實版</button></div>
   <div class="row paints" role="group" aria-label="塗裝"></div>
-  <div class="row" role="group" aria-label="開車方向"><button data-push="0">方向看車頭</button><button data-push="1">方向看螢幕</button></div>
+  <div class="row" role="group" aria-label="開車方式"><button data-drive="screen">看螢幕</button><button data-drive="car">看車頭</button></div>
   <label for="zoom">鏡頭遠近<input id="zoom" type="range" min="34" max="78" step="1"></label>
   <div class="row" role="group" aria-label="畫質"><button data-q="auto">畫質自動</button><button data-q="1">低</button><button data-q="2">中</button><button data-q="3">高</button></div>
   <div class="row"><button id="mute">關掉聲音</button><button id="meter-go">打開效能顯示</button></div>
-  <p>森林編號 <b class="seed-now"></b></p>
-  <div class="row"><button id="same">同一片森林重來</button><button id="reset">換一片森林重來</button></div>
+  <p>編號 <b class="seed-now"></b></p>
+  <div class="row"><button id="same">同一張地圖重來</button><button id="reset">換一張地圖重來</button></div>
   <div class="row" role="group" aria-label="重新開局，直接守領地" data-raid hidden><button data-drill="1">重開，試守第一波</button><button data-drill="2">第二波</button><button data-drill="3">第三波</button></div>
 </section>
 <section id="shop" class="sheet" hidden>
@@ -186,7 +192,8 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
   <div id="shop-core"></div>
 </section>
 <section id="dead" class="sheet" hidden><h2>蜘蛛車被打壞了</h2><p id="dead-text"></p><div><button id="retry" class="main">回到領地</button> <button data-log>複製遊玩紀錄</button></div></section>
-<section id="won" class="sheet" hidden><h2>穿過森林了</h2><p>你打贏了大巫師。石門後面，霧裡亮著燈籠的就是魔法師的村莊。</p><dl id="score" class="score"></dl><p>森林編號 <b class="seed-now"></b></p><div class="row"><button id="again" class="main">換一片森林再玩</button><button id="same2">同一片再玩一次</button><button data-log>複製遊玩紀錄</button></div></section>
+<section id="won" class="sheet" hidden><h2>穿過森林了</h2><p>你打贏了大巫師。石門後面，霧裡亮著燈籠的就是魔法師的村莊。</p><dl id="score" class="score"></dl><p>編號 <b class="seed-now"></b></p><div class="row"><button id="again" class="main">換一片森林再玩</button><button id="same2">同一片再玩一次</button><button data-log>複製遊玩紀錄</button></div></section>
+<section id="loot" class="sheet" hidden><h2 id="loot-name"></h2><p id="loot-text"></p><dl id="loot-score" class="score"></dl><div class="row"><button id="ride" class="main">開出去試試</button><button id="again2">再偷一次</button><button data-log>複製遊玩紀錄</button></div></section>
 <div id="log" hidden><p>瀏覽器不讓網頁直接複製。請按住下面的文字，全選後複製。</p><textarea id="log-text" readonly spellcheck="false" aria-label="遊玩紀錄"></textarea><button id="log-close" class="main">關閉</button></div>
 </div>
 <script type="module" src="game.js"></script>

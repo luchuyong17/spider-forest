@@ -5,6 +5,7 @@ export const config = {
     hp: 100, radius: 1.7,                 // radius 比輪距小一點，穿過樹縫時腿會讓開
     speed: 12.6, reverse: 7.2, crouchSpeed: 5.4, boostSpeed: 18, accel: 2.6, brake: 5,
     turn: 2.3, steer: 7,                  // turn：每秒最多轉幾弧度；steer：方向盤反應快慢
+    spin: 1.8,                            // 原地旋轉，每秒最多轉幾弧度
     slope: 0.75,                          // 坡度對車速的影響，上坡慢、下坡快
     dashSpeed: 37.2, dashTime: 0.28, dashCooldown: 0.34, dashCharges: 3, dashRefill: 3, // 推進器：最多存幾格，幾秒補回一格。和機槍的能量完全分開
   },
@@ -72,6 +73,12 @@ export const config = {
     gap: 0.75, dense: 0.4,                // 響聲的間隔：gap 除以（1 加上份數乘 dense），帶越多越密
     spot: 0.3, sight: 0.02,               // 每一份讓迷彩被認出來的距離多幾公尺、讓迷彩的視距倍率多多少
   },
+  /** 固定巡邏的看守：走多快、走到每個點停幾秒張望 */
+  guard: { walk: 2.6, pause: 2.2 },
+  /** 偷東西。reach：停在多近拆得到；time：總共要拆幾秒，可以分好幾次；quiet、noise：剛開始和最大聲時傳多遠，grow：連續拆幾秒後最大聲，calm：停手後每秒降回幾秒；stir：每秒增加的動靜，從安靜到最大聲。
+   *  look：看守多近看得到東西不見了，grace：得手後至少幾秒才會被發現，notice：沒人看到的話，最晚幾秒後也會敲鐘；search：敲鐘後看守找幾秒；
+   *  hot：箱子上的封印亮幾秒，這段時間大巫師追得到，again：掉了再撿回來時只亮這麼久，pulse：每幾秒洩漏一次位置，hum：那一下看守聽得到多遠；weight：箱子掛在車上，和帶著幾份材料一樣吵 */
+  heist: { reach: 5, lock: 34, time: 7, quiet: 5, noise: 26, grow: 5, calm: 0.3, stir: [2, 9], look: 17, grace: 2, notice: 12, search: 22, hot: 28, again: 14, pulse: 4, hum: 16, weight: 5 },
   /** 領地：停在裡面 dock 秒就會卸下材料、修好車 */
   home: { dock: 0.5 },
   /** 領地遇襲。loud：帶著材料停進領地時，動靜超過這個數字就會引來一隊人；omen：預兆幾秒；far：從多遠的地方進來；
@@ -118,6 +125,7 @@ export const config = {
     // 他要來時，正在跟你打的小魔法師繼續打（打得倒）；其他的不出手，改成幫他指出你的位置。這幾樣可以分開關掉：
     fight: true,                          // 交戰中的繼續打。關掉就全部停手退開
     point: true,                          // 退到旁邊、舉起法杖用光束照著車。關掉就只站著看你
+    lit: 0.1,                             // 每一個正照著車的小魔法師，讓大巫師看得遠幾成，用加的：三個就是 +0.3。改成 0 就關掉
     ward: true,                           // 罩上防護罩，任何攻擊都打不動。關掉就照常會受傷
     wake: true,                           // 他暈住時，頭上有一圈倒數
     aside: 17, lane: 0.9,                 // 退到離車多遠；和「車到大巫師」這條線至少差多少角度，免得擋在中間

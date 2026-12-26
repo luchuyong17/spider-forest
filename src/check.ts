@@ -3,7 +3,9 @@ import { config as C, type Element } from './config';
 import { core, elements, materials, node, none, nodes, tree, type Upgrade } from './tree';
 import { Sim, idle, wrap, dirX, dirZ, yawTo, type Input, type Mage } from './sim';
 import { Auto } from './quality';
-import { aim, hand, keyStick, ramMark, steer, wheel, type Hand, type Stick } from './touch';
+import { aim, hand, keyStick, ramMark, steer, wheel, wheelKeys, ZONE, type Hand, type Stick } from './touch';
+import { village } from './chapter';
+import { makeVillage, villageFlaws } from './village';
 import { bandOf, flaws, ground, home, makeWorld, rng, solid, RADIUS, SEEDS } from './world';
 
 /** 慢的自動玩家可以分開跑：npm run check rules、raid、bots、patient。不給就全部跑 */
@@ -162,6 +164,9 @@ slow('raid', () => { // 領地遇襲。平常關著，測試時打開
   { const { s, m } = scene('search'), e = play(s, 5), d = Math.hypot(m.x - s.car.x, m.z - s.car.z), off = Math.abs(wrap(yawTo(m.x - s.car.x, m.z - s.car.z) - yawTo(0, -50))); ok('大巫師在場：小魔法師退到旁邊照著你，不出手', !!m.point && d > 15 && off > 0.85 && !e.includes('cast'), { 距離: +d.toFixed(1), 角度: +off.toFixed(2) }); }
   for (const st of ['omen', 'search'] as const) { const { s, m } = scene(st), e = play(s, 3, i => { i.fire = true; }); s.shoot('reflect', m.x, m.z + 2, 0, 20, 0.8, 1, 90); s.shoot('bullet', m.x, m.z + 2, 0, 20, 1, 1, 130); play(s, 0.3); ok(`防護罩（${st}）：機槍、射回的火球、重砲都打不動`, e.includes('ward') && m.hp === 100 && m.state === 'alert', m.hp); }
   { const { s, m } = scene('search'); Object.assign(s.car, { z: 4, charged: 9 }); let e: string[] = [], low = 100; for (let t = 0; t < 0.6; t += 1 / 60) { Object.assign(m, { x: 0, z: 0 }); s.step(1 / 60, { ...idle(0), y: 1, dash: t < 0.02 }); low = Math.min(low, s.car.hp); e.push(...s.events.map(x => x.t)); s.events = []; } ok('防護罩：充能衝撞也撞不動，車不受傷、充能留著', e.includes('ward') && m.hp === 100 && low === 100 && s.car.charged > 0, { 車: low, 充能: s.car.charged }); }
+  { const { s, m } = scene('search'), far = C.hunter.sight, look = (at: number) => { Object.assign(s.hunter, { x: s.car.x, z: s.car.z - at, yaw: yawTo(0, 1) }); return s.hunter.sees(); }; const dark = s.hunter.sight(); play(s, 1); s.world.obstacles = []; const one = s.hunter.sight(), seen = look(far * 1.05), beyond = look(far * 1.15);
+    for (const x of [-6, 6]) s.mages.push({ ...m, id: 90 + x, x: s.car.x + x, z: s.car.z + 16, home: { ...m.home }, push: { x: 0, z: 0 }, trail: { x: 0, z: 0 }, seen: { x: 0, z: 0 }, wander: { x: 0, z: 0 } }); play(s, 0.1); const three = s.hunter.sight(); s.world.obstacles = s.mages.map((q, i) => ({ ...makeWorld(3).obstacles.find(o => o.kind === 'rock')!, x: (q.x + s.car.x) / 2, z: (q.z + s.car.z) / 2, r: 2 })); play(s, 0.1); const hid = s.hunter.sight();
+    ok('每一個照著車的小魔法師，讓大巫師看得遠一成；擋住燈光就馬上恢復', dark === far && Math.abs(one - far * 1.1) < 1e-6 && seen && !beyond && Math.abs(three - far * 1.3) < 1e-6 && hid === far, { 沒人照: dark, 一個: one, 三個: three, 擋住: hid }); }
   { const { s, m } = scene('search'); play(s, 1); s.hunter.dismiss(); const e = play(s, 6, i => { i.fire = true; }); ok('大巫師走了：防護罩消失，小魔法師恢復出手', !s.warded(m) && !m.point && m.hp < 100 && e.includes('cast'), m.hp); }
   { const { s, m } = scene('away'), o = { ...m, id: 99, group: 77, x: 12, z: -6, home: { x: 12, z: -6, face: 0 }, push: { x: 0, z: 0 }, trail: { x: 0, z: 0 }, seen: { x: 0, z: 10 }, wander: { x: 12, z: -6 }, state: 'patrol' as const, sense: 0 }; s.mages.push(o); s.hunter.summon(); (o as Mage).state = 'alert'; const e = play(s, 4, i => { i.fire = true; });
     ok('大巫師來時：交戰中的繼續施法、打得傷；之後才發現你的退開照光、打不動', !!m.busy && !s.warded(m) && !m.point && m.hp < 100 && e.includes('cast') && s.warded(o) && !!(o as Mage).point, { 交戰中的血: m.hp }); m.hp = 1; m.x = 0; m.z = 0; s.shoot('bullet', 0, 2, 0, 20, 1, 1, 9); play(s, 0.3); ok('交戰中的打得倒，會掉材料', (m.state as string) === 'dead' && s.world.pickups.some(p => p.kind === m.el && !p.taken)); }
@@ -175,8 +180,8 @@ slow('raid', () => { // 領地遇襲。平常關著，測試時打開
     for (; t < 240 && s.phase === 'play' && s.hunter.state !== 'dead'; t += 1 / 60) {
       const w = idle(0), c = s.car, H = s.hunter; duelist(s, w, t, mem); if (s.orb && H.state !== 'stun') { const left = lag * C.net.spin, o = s.orbAim(); w.net = !(s.orb.turned > 0.4 && o && Math.abs(wrap(s.orb.angle + left - o.gold)) < 0.25); }
       if (kite && H.here && H.state !== 'stun') { const off = wrap(yawTo(H.x - c.x, H.z - c.z) - c.yaw), rim = Math.hypot(c.x, c.z) > RADIUS - 12; w.y = rim ? 1 : -1; w.x = rim ? 1 : Math.abs(off) < 0.25 ? 0 : off > 0 ? 1 : -1; }
-      late.push({ ...w }); const i = late.length > lag * 60 ? late.shift()! : idle(0); if (how === 'keys' || how === 'keysPush') { i.x = Math.abs(i.x) < 0.35 ? 0 : Math.sign(i.x); i.y = Math.abs(i.y) < 0.3 ? 0 : Math.sign(i.y); i.aim += (R() - 0.5) * 0.1; if (how === 'keysPush') { const to = kite && H.here && H.state !== 'stun', x = to && i.y < 0 ? 0 : i.x, k = Math.round(wrap((to ? yawTo(H.x - c.x, H.z - c.z) : c.yaw) + Math.atan2(-x, i.y)) / (Math.PI / 4)) * Math.PI / 4; Object.assign(i, steer(s, { ...keyStick(0, x || i.y ? 1 : 0, 0), yaw: wrap(k) }, h, 1 / 60)); } }
-      else { const a = aim(s, h, i.net), l = Math.max(1, Math.hypot(i.x, i.y)), x = i.x / l, y = i.y / l, on = Math.hypot(x, y) > 0.12, stick: Stick = { on, x, y, push: Math.hypot(x, y), yaw: kite && H.here && H.state !== 'stun' ? wrap(yawTo(H.x - c.x, H.z - c.z) + Math.atan2(y < 0 ? 0 : -x, y)) : wrap(c.yaw + Math.atan2(-x, y)) }; i.lead = i.dash ? ramMark(s) : undefined; Object.assign(i, how === 'wheel' ? wheel(s, stick, h) : steer(s, stick, h, 1 / 60), { aim: a.yaw }); }
+      late.push({ ...w }); const i = late.length > lag * 60 ? late.shift()! : idle(0); if (how === 'keys' || how === 'keysPush') { i.x = Math.abs(i.x) < 0.35 ? 0 : Math.sign(i.x); i.y = Math.abs(i.y) < 0.3 ? 0 : Math.sign(i.y); i.aim += (R() - 0.5) * 0.1; if (how === 'keys') Object.assign(i, wheelKeys(i.x, i.y)); else { const to = kite && H.here && H.state !== 'stun', x = to && i.y < 0 ? 0 : i.x, k = Math.round(wrap((to ? yawTo(H.x - c.x, H.z - c.z) : c.yaw) + Math.atan2(-x, i.y)) / (Math.PI / 4)) * Math.PI / 4; Object.assign(i, steer(s, { ...keyStick(0, x || i.y ? 1 : 0, 0), yaw: wrap(k) }, h, 1 / 60)); } }
+      else { const a = aim(s, h, i.net), l = Math.max(1, Math.hypot(i.x, i.y)), x = i.x / l, y = i.y / l, on = Math.hypot(x, y) > 0.12, stick: Stick = { on, x, y, push: Math.hypot(x, y), yaw: kite && H.here && H.state !== 'stun' ? wrap(yawTo(H.x - c.x, H.z - c.z) + Math.atan2(y < 0 ? 0 : -x, y)) : wrap(c.yaw + Math.atan2(-x, y)) }; i.lead = i.dash ? ramMark(s) : undefined; Object.assign(i, how === 'wheel' ? wheel(stick, h) : steer(s, stick, h, 1 / 60), { aim: a.yaw }); }
       s.step(1 / 60, i); s.events = [];
     } return { won: s.hunter.state === 'dead', t };
   };
@@ -282,11 +287,15 @@ const tilt = (a: number, push = 1): Stick => ({ on: true, x: -Math.sin(a) * push
   let worst = 0; for (let k = 0; k < 8; k++) { const s = new Sim(rng(1)), h = hand(), yaw = wrap(k * Math.PI / 4); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw: 0 }); for (let t = 0; t < 2.5; t += 1 / 60) s.step(1 / 60, { ...idle(0), ...steer(s, { ...tilt(yaw), yaw }, h, 1 / 60) }); worst = Math.max(worst, Math.abs(wrap(yawTo(s.car.vx, s.car.vz) - yaw))); }
   ok('以螢幕為準：八個方向都往推的那邊開', worst < 0.1, +worst.toFixed(2));
 }
-{ // 手機預設的搖桿：和鍵盤一樣
-  const drive = (a: number, sec = 2, foe = false, yaw = 0) => { const s = new Sim(rng(1)), h = hand(); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw }); if (foe) { s.hunter.state = 'stun'; s.hunter.t = 99; Object.assign(s.hunter, { x: 0, z: -14 }); } for (let t = 0; t < sec; t += 1 / 60) s.step(1 / 60, { ...idle(0), ...wheel(s, tilt(a), h) }); return s.car; };
-  const down = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const y = wrap(k * Math.PI / 4), c = drive(Math.PI, 2, false, y); return c.v < -4 && Math.abs(wrap(c.yaw - y)) < 0.02; }), key = (x: number, y: number) => { const s = new Sim(rng(1)); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw: 0 }); for (let t = 0; t < 1; t += 1 / 60) s.step(1 / 60, { ...idle(0), x, y }); return s.car.yaw; };
-  ok('手機搖桿：車頭朝哪邊，往下拉都是倒車，車頭不掉頭', down.every(Boolean)); ok('手機搖桿：斜推只小幅修正，推到旁邊轉彎的方向和鍵盤一樣', Math.abs(drive(-0.2, 1).yaw) < 0.25 && Math.sign(drive(-0.9, 1).yaw) === Math.sign(key(1, 1)) && Math.sign(drive(-2.3, 1).yaw) === Math.sign(key(1, -1)) && drive(-Math.PI / 2, 1).v > 2, { 斜推十一度: +drive(-0.2, 1).yaw.toFixed(2), 斜推五十度: +drive(-0.9, 1).yaw.toFixed(2), 鍵盤: +key(1, 1).toFixed(2) });
-  const c = drive(Math.PI, 1.5, true, 0.9); ok('手機倒車時，車頭會自己對準大巫師', Math.abs(wrap(yawTo(-c.x, -14 - c.z) - c.yaw)) < 0.12 && c.v < -4);
+{ // 看車頭：左右兩小塊原地旋轉，上下是前進後退
+  const run = (f: (s: Sim, h: Hand) => Partial<Input>, sec = 1) => { const s = new Sim(rng(1)), h = hand(); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw: 0 }); for (let t = 0; t < sec; t += 1 / 60) s.step(1 / 60, { ...idle(0), ...f(s, h) }); return s.car; };
+  const deg = Math.PI / 180, push = (a: number, p = 1) => run((_, h) => wheel(tilt(-a * deg, p), h)), right = push(90), left = push(-90), half = push(90, 0.5), key = (x: number, y: number) => run(() => wheelKeys(x, y)), a = key(-1, 0), d = key(1, 0), wd = key(1, 1), car = run(() => ({ x: 1, y: 1 })), sd = key(1, -1), old = run(() => ({ x: 1, y: -1 }));
+  const still = (c: typeof a) => Math.hypot(c.x, c.z) < 0.05 && Math.abs(c.v) < 0.05;
+  ok('看車頭的搖桿：推左右是原地旋轉，右邊順時針、左邊逆時針，推一半轉得慢', [right, left, half].every(still) && right.yaw < -1.2 && left.yaw > 1.2 && half.yaw < -0.5 && half.yaw > right.yaw + 0.4, { 右: +right.yaw.toFixed(2), 左: +left.yaw.toFixed(2), 一半: +half.yaw.toFixed(2) });
+  ok('看車頭的搖桿：上面前進、下面後退，分界和畫面上的藍色區一樣', [0, 40, 73, -73].every(x => push(x).v > 5) && [180, 140, 107, -107].every(x => push(x).v < -3) && [77, 103, -77, -103].every(x => still(push(x))) && Math.abs(ZONE.car[0]! - 75 * deg) < 1e-6);
+  ok('看車頭的鍵盤：只按 A、D 原地轉，加上 W、S 和原本一樣', still(a) && still(d) && a.yaw > 1.2 && d.yaw < -1.2 && wd.yaw === car.yaw && wd.x === car.x && sd.yaw === old.yaw && sd.z === old.z);
+  const cloak = (spin: number) => { const s = new Sim(rng(1)); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0 }); for (let t = 0; t < 4; t += 1 / 60) s.step(1 / 60, { ...idle(0), crouch: true, spin }); return s.car.disguise; };
+  ok('原地旋轉時，迷彩展不開', cloak(0) === 1 && cloak(1) === 0);
 }
 { // 以螢幕方向為準：往車尾那半邊拉一律倒車；往旁邊推再往下，才會掉頭
   const drive = (yaw: number, steps: [number, number, number][]) => { const s = new Sim(rng(1)), h = hand(); s.mages = []; s.world.obstacles = []; Object.assign(s.car, { x: 0, z: 0, yaw }); let flips = 0, sign = 0; for (const [x, y, sec] of steps) for (let t = 0; t < sec; t += 1 / 60) { s.step(1 / 60, { ...idle(0), ...steer(s, keyStick(x, y, 0), h, 1 / 60) }); const g = Math.sign(Math.round(s.car.v)); if (g && g !== sign) { flips++; sign = g; } } return { yaw: s.car.yaw, x: s.car.x, z: s.car.z, v: s.car.v, flips }; };
@@ -331,6 +340,45 @@ function patient(seed: number) {
   }
   return { won: s.phase === 'won', omen, 分鐘: +(t / 60).toFixed(1), 最高動靜: Math.round(top), 偷襲: s.stats.sneak, 打倒: s.stats.kill, 全毀: s.deaths };
 }
+/** 第二章的自動玩家。rush：直接衝進去，被發現也拆到完。sneak：壓低繞側門，沒人看著才拆，快被看到就停手。回傳這一趟的結果 */
+{ // 第二章：村莊地圖和偷藍圖
+  const flaws = Array.from({ length: 24 }, (_, k) => villageFlaws(makeVillage(k + 1))).flat(); ok('二十四座村莊都走得通、領地和箱子旁邊沒被擋住', flaws.length === 0, flaws.slice(0, 3));
+  const raid = (guard = false) => { const s = new Sim(rng(4), 4, village), J = s.heist!; if (!guard) s.mages = []; Object.assign(s.car, { x: J.spot.x, z: J.spot.z - 4, v: 0 }); const run = (sec: number, i: Partial<Input> = {}) => { const seen: string[] = []; for (let t = 0; t < sec; t += 1 / 60) { s.step(1 / 60, { ...idle(0), ...i }); seen.push(...s.events.map(e => e.t)); s.events = []; } return seen; }; return { s, J, run }; };
+  { const { s } = raid(true); ok('第二章開局：四條分支的前兩級都裝好，跳躍腿要用偷的', village.gear.length === 8 && village.gear.every(u => s.modules.has(u)) && !s.modules.has('jump')); }
+  { const { J, run } = raid(); run(2); const a = J.done, loud = J.loud; run(2, { crouch: true }); const b = J.done, calm = J.loud; run(6); ok('停在箱子旁就會拆、越拆越大聲，壓低就停手，進度留著', a > 0.2 && b === a && loud > C.heist.quiet && calm < loud && J.state === 'car', { a, b, loud, calm }); }
+  { const { s, J, run } = raid(true); const m = s.mages[0]!; Object.assign(m, { x: J.x + 10, z: J.z, state: 'alert' }); ok('有人在打你，箱子就鎖住', J.locked); s.mages = []; run(0.1); ok('沒人打你了，箱子就能拆', !J.locked && J.working); }
+  { const { s, J, run } = raid(); const ev = run(8), quiet = !J.bell; ev.push(...run(C.heist.notice)); ok('得手後過一陣子一定會敲鐘，大巫師跟著來', quiet && ev.includes('stolen') && ev.includes('bell') && s.hunter.state !== 'away' && J.heat > 0);
+    Object.assign(s.car, { x: home.x, z: home.z, v: 0 }); s.hunter.state = 'away'; J.heat = 5; run(1); const early = J.state; J.heat = 0; s.hunter.state = 'away'; s.hunter.hot = false; run(2); ok('封印還亮著回領地不算數，熄了才裝上跳躍腿', early === 'car' && (J.state as string) === 'home' && s.modules.has('jump')); }
+  { const { s, J, run } = raid(); run(8); s.hurt(999); const at = { x: J.x, z: J.z }, fell = J.state; s.respawn(); s.mages = []; Object.assign(s.car, { x: at.x, z: at.z, v: 0 }); run(0.2); ok('車壞掉時箱子掉在路上，回去就撿得回來', fell === 'dropped' && (J.state as string) === 'car' && J.bell, { fell, 現在: J.state }); }
+  ok('第一章沒有偷東西的規則', new Sim(rng(1), 1).heist === null);
+}
+function burglar(seed: number, style: 'rush' | 'sneak', limit = 420) {
+  const s = new Sim(rng(seed + 50), seed, village), J = s.heist!, side = seed % 2 ? 1 : -1, H0 = RADIUS + 4, W = H0 * 2, dist = new Int16Array(W * W), at = (x: number, z: number) => (Math.round(z) + H0) * W + Math.round(x) + H0, free = new Uint8Array(W * W); let t = 0, key = '', back = 0, stuck = 0, leg = 0, took = 0, bell = 0, got = 0, seen = 0, first = 0, stops = 0, spots = { x: 0, z: 0 }, pick = 0, flee = 0;
+  for (let z = 1 - H0; z < H0 - 1; z++) for (let x = 1 - H0; x < H0 - 1; x++) free[at(x, z)] = Number(s.world.obstacles.every(o => !solid(o) || Math.hypot(o.x - x, o.z - z) > o.r + C.car.radius + 0.2));
+  const way = [{ x: 46 * side, z: 66 }, { x: 46 * side, z: 10 }, ...(side > 0 ? [{ x: 24, z: -6.5 }, { x: 13, z: -7.5 }] : [{ x: -24, z: -6.5 }, { x: -13, z: -7.5 }]), { x: 2 * side, z: -8 }], run = [[46, 47], [46, 10], [-46, 47], [-46, 10], [0, 29], [0, 66], [30, -20], [-30, -20]].map(([x, z]) => ({ x, z }));
+  for (; t < limit && J.state !== 'home'; t += 1 / 60) {
+    if (s.phase === 'dead') { s.respawn(); leg = 0; } const c = s.car, H = s.hunter, i = idle(c.aim), gap = (m: { x: number; z: number }) => Math.hypot(m.x - c.x, m.z - c.z); let to: { x: number; z: number } | null = null;
+    const angry = s.mages.filter(m => m.state === 'alert' && gap(m) < 30 && s.sees(m)).sort((a, b) => gap(a) - gap(b))[0], o = s.orbAim(); if (angry) i.aim = yawTo(angry.x - c.x, angry.z - c.z); i.net = near(s, 'fire', 9) || near(s, 'water', 9) || s.shots.some(x => x.kind === 'stone' && s.stoneCue(x) <= 0) || near(s, 'wind', 7) || !!s.gust || (!!angry && angry.el === 'bolt' && angry.cast > 1.2) || (!!o && !(o.grade === 'perfect' && s.orb!.turned > 3));
+    const watch = s.mages.some(m => (m.state === 'patrol' || m.state === 'search') && (m.sense > 0.15 || (gap(m) < 25 && s.sees(m) && Math.abs(wrap(yawTo(c.x - m.x, c.z - m.z) - m.yaw)) < 1.15)));
+    if (J.state === 'set') {
+      if (J.near && !J.working && Math.abs(c.v) > 1) i.y = 0;
+      if (style === 'rush') { to = J.near ? null : J.spot; if (angry) { i.fire = s.inArc(i.aim) && !i.net; to = gap(angry) > 14 ? angry : null; i.x = Math.max(-1, Math.min(1, -wrap(i.aim - c.yaw) * 2)); i.y = to ? 0 : -0.6; if (to && gap(angry) < 24 && s.inArc(i.aim)) to = null; } }
+      else if (H.state !== 'away') to = null, i.crouch = true;
+      else { while (leg < way.length && gap(way[leg]) < 4) leg++; const quiet = J.strain < (J.working ? 3 : 0.3) || J.done > 0.7; if (J.near) i.crouch = watch || !quiet; else { to = leg < way.length ? way[leg] : J.spot; i.crouch = leg > 1 || s.mages.some(m => m.state !== 'dead' && gap(m) < 34); if (watch) to = null; } }
+      if (style === 'sneak' && s.mages.some(m => m.state === 'alert')) flee = 4; if (flee > 0) { flee -= 1 / 60; i.crouch = false; to = home; leg = 0; }
+    } else if (J.state === 'dropped') to = J; else if (J.bell && J.heat <= 0 && H.state !== 'hunt') to = home;
+    else { if ((pick -= 1 / 60) <= 0 || gap(spots) < 5) { pick = 5; const foe = H.here ? H : J.spot; spots = run.filter(p => gap(p) > 12).sort((a, b) => Math.hypot(b.x - foe.x, b.z - foe.z) - gap(b) * 0.5 - Math.hypot(a.x - foe.x, a.z - foe.z) + gap(a) * 0.5)[0]; } to = spots; i.dash = H.state === 'hunt' && c.thrust >= 1 && gap(H) < 16; if (H.state === 'search' && J.heat <= 0) { to = null; i.crouch = true; } }
+    if (to && s.inHome && to === home) to = null;
+    if (to) {
+      const k = `${Math.round(to.x)},${Math.round(to.z)}`; if (k !== key) { key = k; dist.fill(9999); const q: number[] = []; for (let r = 0; r < 12 && !q.length; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const x = to.x + a, z = to.z + b; if (Math.hypot(x, z) < RADIUS - 2 && free[at(x, z)]) { dist[at(x, z)] = 0; q.push(at(x, z)); } } for (let n = 0; n < q.length; n++) for (const d of [1, -1, W, -W]) { const j = q[n] + d; if (free[j] && dist[j] === 9999) { dist[j] = dist[q[n]] + 1; q.push(j); } } }
+      let bx = 0, bz = 0, best = 1e9; for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) { const v = dist[at(c.x + a, c.z + b)] + Math.hypot(a, b) * 0.1; if ((a || b) && v < best) { best = v; bx = a; bz = b; } }
+      const off = wrap(yawTo(bx, bz) - c.yaw); if (back > 0) { back -= 1 / 60; i.y = -1; i.x = off > 0 ? 1 : -1; } else { i.y = Math.abs(off) > 1.2 ? 0.45 : 1; i.x = Math.max(-1, Math.min(1, -off * 2)); stuck = Math.abs(c.v) < 0.6 ? stuck + 1 / 60 : 0; if (stuck > 0.9) { back = 0.9; stuck = 0; } }
+    }
+    s.step(1 / 60, i); for (const e of s.events) { if (e.t === 'spot' && !took) seen++; if (e.t === 'work' && !first) first = t; if (e.t === 'workStop') stops++; if (e.t === 'stolen') took = t; if (e.t === 'bell' && !bell) bell = t; if (e.t === 'hunterSpot') got++; } s.events = [];
+  }
+  return { 到手: J.state === 'home', 秒: Math.round(t), 動手: Math.round(first), 拆下: Math.round(took), 敲鐘: Math.round(bell), 停手: stops, 得手前被發現: seen, 被盯上: got, 車壞: s.deaths, 車體: Math.round(s.car.hp), 被追: Math.round(J.chased) };
+}
+slow('heist', () => { for (const k of ['rush', 'sneak'] as const) { const all = [0, 1, 2, 3, 4, 5, 6, 7].map(n => burglar(n, k)); console.log(k); console.table(all); } });
 slow('patient', () => { const all = [1, 2, 3, 4, 5, 6].map(patient), min = all.reduce((a, r) => a + r.分鐘, 0), rate = min / Math.max(1, all.reduce((a, r) => a + r.omen, 0)); ok('慢慢偷襲、常回領地，大巫師很少來：平均五分鐘以上才一次', all.filter(r => r.won).length >= 5 && rate > 5, { 過關: all.filter(r => r.won).length, 平均分鐘: +(min / 6).toFixed(1), 幾分鐘遇到一次: +rate.toFixed(1), 每場全毀: +(all.reduce((a, r) => a + r.全毀, 0) / 6).toFixed(1) }); });
 slow('bots', () => { const met = [1, 2, 3, 4, 5, 6].map(n => { const { log } = bot(30 + n); return log.filter(x => x === 'omen').length; }); ok('一路硬打會遇到大巫師', met.every(n => n > 0), met); });
 if (bad) throw new Error(`${bad} 項失敗`);

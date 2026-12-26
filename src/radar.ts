@@ -40,6 +40,7 @@ export function goal(sim: Sim): Goal | null {
     const n = sim.raid.next; if (n) return { x: n.x, z: n.z, text: '他們從這裡來', color: '#ff8a3c' };
     const foe = near([...sim.raid.foes]); return foe ? { x: foe.x, z: foe.z, text: '打退他們', color: '#ff8a3c' } : null;
   }
+  const loot = sim.heist?.goal(); if (loot !== undefined) return loot;
   const G = sim.world.gate; if (sim.gateOpen) return { x: G.x, z: G.z, text: '開進石門', color: '#ffd24a', spot: true };
   if (sim.hunter.state === 'hunt' || sim.hunter.state === 'stun') return null;
   const lost = near(sim.world.pickups.filter(q => !q.taken && q.lost && q.kind !== 'repair' && q.kind !== 'cell')); if (lost) return { x: lost.x, z: lost.z, text: '撿回掉落的材料', color: '#ffffff' };
@@ -70,7 +71,7 @@ export function drawRadar(g: CanvasRenderingContext2D, size: number, sim: Sim, t
     const p = at(m.x, m.z, 14), color = css(elementInfo[m.el].color);
     if (p.out && !awake) { g.fillStyle = color; g.beginPath(); g.arc(p.x + (p.x - R) * 0.05, p.y + (p.y - R) * 0.05, 4 * big, 0, 7); g.fill(); } else put(p, 'mage', color, p.out ? 0.7 : 0.95, !awake);
   });
-  { const p = at(sim.world.gate.x, sim.world.gate.z); put(p, 'gate', sim.gateOpen ? '#ffd24a' : sim.modules.has('core') ? RED : '#8d9a93', p.out ? 0.8 : 1); }
+  if (!sim.heist) { const p = at(sim.world.gate.x, sim.world.gate.z); put(p, 'gate', sim.gateOpen ? '#ffd24a' : sim.modules.has('core') ? RED : '#8d9a93', p.out ? 0.8 : 1); }
   if (!sim.inHome) put(at(home.x, home.z), 'home', sim.hunter.hot ? '#8a4a3a' : GOLD, 0.9);
   if (sim.hunter.here) put(at(sim.hunter.x, sim.hunter.z), 'boss', sim.hunter.state === 'hunt' ? RED : '#fff6e0', 1.4 + (sim.hunter.state === 'hunt' ? Math.sin(now / 110) * 0.15 : 0));
 

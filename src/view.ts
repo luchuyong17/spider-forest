@@ -17,6 +17,7 @@ import { makeTextures, groundTexture } from './textures';
 import { CarView, boxGeo } from './car';
 import { HUNTER, HunterView, MageView } from './mage';
 import { stash } from './raid';
+import { buildTown, HeistView } from './town';
 import { ground, home, noise, rng, RADIUS, type Obstacle, type World } from './world';
 import { dirX, dirZ, wrap, type Ev, type Mage, type Shot, type Sim } from './sim';
 
@@ -74,17 +75,17 @@ export class View {
     let best = 1e9; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 - Math.PI; let cost = Math.abs(Math.abs(a) - 0.75) * 4; for (const o of obs) for (const d of [8, 13, 18, 24]) for (const w of [-0.2, 0, 0.2]) { const gap = Math.hypot(x + dirX(a + w) * d - o.x, z + dirZ(a + w) * d - o.z), need = o.kind === 'moss' ? 9 : o.kind === 'pine' ? 4.5 : o.r + 1.5; cost += Math.max(0, need - gap); } if (cost < best) { best = cost; this.titleYaw = a; } }
   }
   /** 這張地圖的所有景物：地面、樹石、石門、領地 */
-  private land = new T.Group(); private seed = -1;
+  private land = new T.Group(); private seed = ''; private heist: HeistView | null = null;
   /** 照地圖長出景物。先長新的再拆舊的，材質編譯過的程式才留得住，換圖比較快 */
   private grow(sim: Sim) {
-    const old = this.land; this.land = new T.Group(); this.seed = sim.world.seed; this.cover.clear(); this.rocks.clear(); this.down.clear(); this.falling = []; this.shafts = []; this.camp = new T.Group();
+    const old = this.land; this.land = new T.Group(); this.seed = sim.world.key; this.cover.clear(); this.rocks.clear(); this.down.clear(); this.falling = []; this.shafts = []; this.camp = new T.Group();
     for (const o of sim.cover) if (o.kind !== 'pine' && o.kind !== 'moss') this.rocks.add(o.id);
-    setZones(sim.world); this.terrain(sim.world); this.nature(sim.cover, sim); this.gateway(sim.world.gate); this.homestead(); this.scene.remove(old); this.scene.add(this.land);
+    setZones(sim.world); this.terrain(sim.world); this.nature(sim.cover, sim); this.gateway(sim.world.gate); this.homestead(); const glow = (c: number, s: number) => this.glow(c, s), lamps = buildTown(sim.world, this.tex, (g, m, l, sh) => this.instanced(g, m, l, sh), glow, this.land); this.heist = sim.heist ? new HeistView(sim.world, this.tex, glow) : null; if (this.heist) { this.heist.lamps = lamps; this.land.add(this.heist.root); } this.scene.remove(old); this.scene.add(this.land);
     old.traverse(o => { if (!(o instanceof T.Mesh)) return; o.geometry.dispose(); for (const m of [o.material].flat() as T.Material[]) { if (m.userData.own) (m as T.MeshStandardMaterial).map?.dispose(); m.dispose(); } if (o instanceof T.InstancedMesh) o.dispose(); });
   }
   /** 換一局新的：清掉上一局的角色和物件。地圖不一樣才重新長景物 */
   reset(sim: Sim) {
-    const moved = sim.world.seed !== this.seed; if (moved) { this.grow(sim); this.pickTitleYaw(sim.world.obstacles, sim.car.x, sim.car.z); } else setZones(sim.world);
+    const moved = sim.world.key !== this.seed; if (moved) { this.grow(sim); this.pickTitleYaw(sim.world.obstacles, sim.car.x, sim.car.z); } else setZones(sim.world);
     this.car.world = sim.world; for (const v of this.mages.values()) this.scene.remove(v.root); for (const o of this.shots.values()) this.drop(o); for (const o of this.picks.values()) this.scene.remove(o); for (const o of this.cones.values()) o.visible = false;
     for (const o of this.shields.values()) this.scene.remove(o); this.shields.clear(); for (const l of [this.domes, this.rays]) { for (const o of l.values()) this.scene.remove(o); l.clear(); } this.mages.clear(); this.shots.clear(); this.picks.clear(); this.syncCover(sim); this.flock.t = 99; this.yaw = 0; this.focus.set(sim.car.x, ground(sim.car.x, sim.car.z), sim.car.z); if (moved) this.warm(sim);
   }
@@ -173,7 +174,7 @@ export class View {
   private litter?: T.Texture;
   private nature(obs: Obstacle[], sim: Sim) {
     const X = this.tex, R = rng(sim.world.seed + 5), of = (k: Obstacle['kind']) => obs.filter(o => o.kind === k), lam = surf, real = this.real;
-    const barkP = lit(lam(X.pine, { side: T.DoubleSide, forceSinglePass: true }), { keep: 3.6, edge: true }), barkM = lit(lam(X.moss, { side: T.DoubleSide, forceSinglePass: true }), { keep: 3, edge: true }), leafA = lit(lam(X.leafA, { alphaTest: 0.5, side: T.DoubleSide, forceSinglePass: true }), { leaf: true }), leafB = lit(lam(X.leafB, { alphaTest: 0.5, side: T.DoubleSide, forceSinglePass: true }), { leaf: true });
+    const barkP = lit(lam(X.pine, { side: T.DoubleSide, forceSinglePass: true }), { trunk: true }), barkM = lit(lam(X.moss, { side: T.DoubleSide, forceSinglePass: true }), { trunk: true }), leafA = lit(lam(X.leafA, { alphaTest: 0.5, side: T.DoubleSide, forceSinglePass: true }), { leaf: true }), leafB = lit(lam(X.leafB, { alphaTest: 0.5, side: T.DoubleSide, forceSinglePass: true }), { leaf: true });
     const scaleUV = (g: T.BufferGeometry, u: number, v: number) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return g; };
     // 針葉樹：一根樹幹、幾段斷枝、七層垂下來的針葉。單位高度 1，再各自放大
     const knot = (g: T.BufferGeometry, k: number) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), m = 1 + k * (Math.sin(a * 5 + y * 0.7) * 0.5 + Math.sin(a * 9 - y * 1.1) * 0.35) + Math.max(0, 1.6 - y) * 0.2 * Math.max(0, Math.sin(a * 4)); p.setX(i, x * m); p.setZ(i, z * m); } g.computeVertexNormals(); return g; };
@@ -426,7 +427,7 @@ export class View {
   // ---------- 事件特效 ----------
   play(evs: Ev[], sim: Sim) {
     const f = this.fx, c = sim.car;
-    for (const e of evs) {
+    for (const e of evs) { this.heist?.hear(e.t);
       const y = ground(e.x, e.z) + 1.5, hue = 'el' in e ? elementInfo[e.el].color : 0;
       if (e.t === 'shoot') { this.car.turret.updateWorldMatrix(true, true); this.car.muzzle.getWorldPosition(P); f.add(P.x, P.y, P.z, 0xbffcff, { n: 3, speed: 3, life: 0.12, size: 0.16 }); }
       else if (e.t === 'counter') { f.add(c.x, y, c.z, 0xffd24a, { n: 60, speed: 9, up: 3, life: 0.7, size: 0.18, spread: 2 }); f.add(c.x, y, c.z, 0x7ff6ff, { n: 24, speed: 5, up: 5, life: 0.6, size: 0.14, spread: 2 }); }
@@ -470,6 +471,12 @@ export class View {
       else if (e.t === 'bossHit') { f.add(e.x, y + 2, e.z, 0xff5a2a, { n: 10, speed: 8, up: 4, life: 0.4, size: 0.2 }); } else if (e.t === 'bossDown') { this.shake = 1.4; f.add(e.x, y + 2, e.z, 0xffd24a, { n: 160, speed: 20, up: 10, g: 9, life: 1.4, size: 0.34, spread: 2 }); }
       else if (e.t === 'cannon') { this.shake = 0.9; f.add(e.x + dirX(c.aim) * 3.5, y + 0.8, e.z + dirZ(c.aim) * 3.5, 0xffe27a, { n: 50, speed: 14, up: 3, life: 0.5, size: 0.3 }); } else if (e.t === 'catchMark') { this.shake = 0.3; f.add(e.x, y, e.z, 0x7ff6ff, { n: 40, speed: 9, up: 5, life: 0.5, size: 0.22, spread: 3 }); }
       else if (e.t === 'steam') f.add(e.x, y, e.z, 0xe8f6f4, { n: 60, speed: 12, up: 3, life: 0.9, size: 0.5 }); else if (e.t === 'decoyPop') f.add(e.x, y, e.z, 0x4fdfff, { n: 60, speed: 9, up: 4, life: 0.6, size: 0.2, spread: 2 }); else if (e.t === 'jump') f.add(e.x, y - 1, e.z, 0x8a7a5c, { n: 30, speed: 6, up: 3, life: 0.6, size: 0.35, spread: 1.6 });
+      else if (e.t === 'knock') { f.add(e.x, y + 0.6, e.z, 0xffd36b, { n: 3 + Math.round(e.loud * 9), speed: 4 + e.loud * 4, up: 4, g: 11, life: 0.4, size: 0.12, spread: 1 }); this.shake = Math.max(this.shake, 0.06 + e.loud * 0.12); }
+      else if (e.t === 'stolen' || e.t === 'regain') { f.add(e.x, y + 1, e.z, 0x7ff6ff, { n: 50, speed: 8, up: 6, g: 6, life: 0.8, size: 0.18, spread: 1.4 }); this.shake = 0.3; }
+      else if (e.t === 'pulse') f.add(e.x, y + 1.6, e.z, 0xff5a24, { n: 26, speed: 9, up: 2, life: 0.6, size: 0.16 });
+      else if (e.t === 'cooled') f.add(e.x, y + 1.6, e.z, 0xffc34d, { n: 40, speed: 5, up: 4, g: 5, life: 0.9, size: 0.16, spread: 1.4 });
+      else if (e.t === 'partDrop') f.add(e.x, y + 1, e.z, 0x7ff6ff, { n: 40, speed: 7, up: 6, g: 9, life: 0.9, size: 0.18, spread: 1.4 });
+      else if (e.t === 'fitted') { this.shake = 0.4; for (const col of [0x7ff6ff, 0xffd24a]) f.add(e.x, y + 1.5, e.z, col, { n: 70, speed: 8, up: 9, g: 7, life: 1.3, size: 0.2, spread: 2 }); }
       else if (e.t === 'respawn') { this.focus.set(c.x, ground(c.x, c.z), c.z); }
     }
   }
@@ -521,6 +528,7 @@ export class View {
     const glows: { x: number; y: number; z: number; c: number; p: number; d: number }[] = [], shine = (x: number, y: number, z: number, col: number, p: number) => glows.push({ x, y, z, c: col, p, d: (x - c.x) ** 2 + (z - c.z) ** 2 });
 
     const sight = (m: Mage, on: boolean) => this.cone(sim, { id: m.id, x: m.x, z: m.z, yaw: m.yaw, sense: m.sense, warm: m.state === 'search' }, on && (m.state === 'patrol' || m.state === 'search'), on ? sim.sightOf(m) : 0, C.stealth.halfAngle);
+    this.heist?.update(sim, dt, time, this.title, (x, z) => Math.atan2(cam.position.x - x, cam.position.z - z), this.car.body, shine);
     this.drawStalker(sim, dt, time); if (sim.hunter.here) shine(sim.hunter.x, cy + 6, sim.hunter.z, sim.hunter.state === 'hunt' ? 0xff6a3a : HUNTER, 60);
     for (const m of sim.mages) {
       let v = this.mages.get(m.id); if (!v) { v = new MageView(m.el, this.tex.glow); this.mages.set(m.id, v); this.scene.add(v.root); }

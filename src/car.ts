@@ -131,7 +131,7 @@ export class CarView {
     // 輪子永遠貼著地面滾，高低差全部由腿吸收
     for (const g of this.legs) {
       const lx = g.side * this.wide, lz = ROWS[g.row] * 1.06, x = c.x + lx * cos + lz * sin, z = c.z - lx * sin + lz * cos, y = this.footY(x, z) + WHEEL + c.lift * 0.8;
-      g.foot.set(x, this.ready ? g.foot.y + (y - g.foot.y) * ease(28) : y, z); g.spin.rotation.x -= (c.v - c.steer * g.side * 2.2 * Math.min(1, Math.abs(c.v) / 4)) * dt / WHEEL;
+      g.foot.set(x, this.ready ? g.foot.y + (y - g.foot.y) * ease(28) : y, z); g.spin.rotation.x -= (c.v - c.steer * g.side * 2.2 * Math.min(1, Math.abs(c.v) / 4) - c.twist * g.side * 3) * dt / WHEEL;
       const h = g.foot.y - WHEEL; avg += h / 8; high = Math.max(high, h); if (g.side < 0) l += h / 4; else r += h / 4; if (g.row < 2) f += h / 4; else b += h / 4;
     }
     // 車身掛在彈簧上：會慢半拍、會晃一下才停，而且不會完全跟著坡度傾斜，剩下的由腿補

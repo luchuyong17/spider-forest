@@ -12,20 +12,24 @@ export function noise(x: number, y: number) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 /** 每個種子的起伏從不同的地方取樣，所以山坡和谷地的位置也不一樣 */
-let shift = { x: 0, z: 0 };
+let shift = { x: 0, z: 0, k: 1 };
+/** 換地圖時設定地面：seed 決定從哪裡取樣，k 是起伏的倍數，0 就是全平 */
+export const relief = (seed: number, k = 1) => { shift = { x: (seed * 137.31) % 900, z: (seed * 71.77) % 900, k }; };
 /** 地面高度。起伏由四層疊起來：大丘陵、中坡、小坡用不同方向的正弦波，最後加一點不規則碎坡。每行最前面的數字是高度（公尺） */
 export const ground = (x: number, z: number) => {
   x += shift.x; z += shift.z; const bend = noise(x * 0.03 + 9, z * 0.03) * 5; // 讓波峰彎彎的，不會像洗衣板
-  return 1.9 * Math.sin(x * 0.115 + z * 0.06 + bend) + 1.25 * Math.sin(z * 0.19 - x * 0.09 + bend * 0.7)
-    + 0.42 * Math.sin(x * 0.36 + z * 0.27 + bend) + 0.13 * Math.sin(z * 0.85 + x * 0.35) + noise(x * 0.4, z * 0.4) * 0.35;
+  return shift.k * (1.9 * Math.sin(x * 0.115 + z * 0.06 + bend) + 1.25 * Math.sin(z * 0.19 - x * 0.09 + bend * 0.7)
+    + 0.42 * Math.sin(x * 0.36 + z * 0.27 + bend) + 0.13 * Math.sin(z * 0.85 + x * 0.35) + noise(x * 0.4, z * 0.4) * 0.35);
 };
 
-/** base：領地的工具棚，不會被毀掉。low：矮掩體。蜘蛛車跨得過去，壓低車身時才擋得住視線和魔法 */
-export type Kind = 'pine' | 'moss' | 'rock' | 'cliff' | 'wall' | 'low' | 'log' | 'base';
+/** base：領地的工具棚，不會被毀掉。house：房子，也不會被毀掉、跳不過去。low：矮掩體。蜘蛛車跨得過去，壓低車身時才擋得住視線和魔法 */
+export type Kind = 'pine' | 'moss' | 'rock' | 'cliff' | 'wall' | 'low' | 'log' | 'base' | 'house';
 export interface Obstacle { x: number; z: number; r: number; kind: Kind; h: number; rot: number; /** 第幾個，固定不變。掩體被毀掉時，畫面靠它找到對應的模型 */ id: number }
-export interface Spawn { el: Element; x: number; z: number; face: number; group: number; ambush?: number; /** 1 初級；2 中級，身上有護盾，會掉兩份材料 */ level: 1 | 2 }
+export interface Spawn { el: Element; x: number; z: number; face: number; group: number; ambush?: number; /** 固定巡邏路線，沒有的話就在原地附近晃 */ route?: { x: number; z: number }[]; /** 1 初級；2 中級，身上有護盾，會掉兩份材料 */ level: 1 | 2 }
 /** 地上的東西：修理包、電池，或某種元素的材料（n 份） */
 export interface Pickup { kind: Element | 'rune' | 'repair' | 'cell'; x: number; z: number; taken: boolean; n?: number; /** 打鬥中掉下來的，不會重新補上。材料的話是車壞掉時掉的 */ lost?: boolean }
+/** 房子：中心、寬、深、牆高。roof 是屋頂顏色的編號 */
+export interface House { x: number; z: number; w: number; d: number; h: number; roof: number }
 export interface Spot { x: number; z: number; r: number }
 
 /** 遭遇點。band：0 近處、1 中段、2 深處 */
@@ -45,7 +49,7 @@ const segDist = (px: number, pz: number, a: P, b: P) => {
   const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t);
 };
-const roadDist = (paths: P[][], x: number, z: number) => { let d = 1e9; for (const p of paths) for (let i = 1; i < p.length; i++) d = Math.min(d, segDist(x, z, p[i - 1], p[i])); return d; };
+export const roadDist = (paths: P[][], x: number, z: number) => { let d = 1e9; for (const p of paths) for (let i = 1; i < p.length; i++) d = Math.min(d, segDist(x, z, p[i - 1], p[i])); return d; };
 /** 擋得住車的掩體。矮石和倒木跨得過去 */
 export const solid = (o: Obstacle) => o.kind !== 'low' && o.kind !== 'log';
 
@@ -157,10 +161,14 @@ export function wayTo(gate: { x: number; z: number }, obstacles: Obstacle[], roa
 const cache = new Map<number, { map: Draft; tries: number }>();
 /** 種子長出地圖。排出來不能玩就用同一串亂數接著再排，所以同一個種子還是永遠一樣 */
 export function makeWorld(seed = 7) {
-  shift = { x: (seed * 137.31) % 900, z: (seed * 71.77) % 900 };
+  relief(seed);
   let hit = cache.get(seed); if (!hit) { const R = rng(seed); let tries = 1, map = draft(R); while (flaws(map).length && tries < 40) { map = draft(R); tries++; } hit = { map, tries }; if (cache.size > 40) cache.clear(); cache.set(seed, hit); }
   const m = hit.map; let way: ReturnType<typeof wayTo> | null = null; const dist = (x: number, z: number) => roadDist(m.paths, x, z);
-  return { ...m, seed, tries: hit.tries, toGate: (x: number, z: number) => (way ??= wayTo(m.gate, m.obstacles, dist))(x, z), obstacles: m.obstacles.map(o => ({ ...o })), pickups: m.pickups.map(p => ({ ...p })), roadDist: dist };
+  return {
+    /** 每張地圖不一樣的名字，畫面靠它知道要不要重長景物 */ key: `forest-${seed}`,
+    /** 以下幾樣只有村莊才有：房子、可以偷的東西、鐘樓、巷子裡怎麼走 */ houses: [] as House[], prize: null as { x: number; z: number } | null, bell: null as { x: number; z: number } | null, via: null as ((ax: number, az: number, bx: number, bz: number) => { x: number; z: number }) | null,
+    ...m, seed, tries: hit.tries, toGate: (x: number, z: number) => (way ??= wayTo(m.gate, m.obstacles, dist))(x, z), obstacles: m.obstacles.map(o => ({ ...o })), pickups: m.pickups.map(p => ({ ...p })), roadDist: dist,
+  };
 }
 export type World = ReturnType<typeof makeWorld>;
 /** 種子是四位數字，好唸也好記 */

@@ -11,11 +11,15 @@ import * as snd from './audio';
 import { Auto, levels } from './quality';
 import { Log } from './log';
 import { Meter } from './meter';
-import { Pad, hand, keyStick, steer, phrase, type Foe } from './touch';
+import { forest, village } from './chapter';
+import { Pad, hand, keyStick, steer, wheelKeys, phrase, type Drive, type Foe } from './touch';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-interface Saved { paint?: number; zoom?: number; real?: boolean; muted?: boolean; seen?: Element[]; learned?: boolean; done?: Element[]; tips?: string[]; known?: Element[]; near?: number; tall?: number; wide?: boolean; push?: boolean; quality?: number; meter?: boolean }
+interface Saved { paint?: number; zoom?: number; real?: boolean; muted?: boolean; seen?: Element[]; learned?: boolean; done?: Element[]; tips?: string[]; known?: Element[]; near?: number; tall?: number; wide?: boolean; push?: boolean; /** 電腦和手機各記各的開車方式；沒選過就用預設 */ keyWay?: string; padWay?: string; quality?: number; meter?: boolean }
 const KEY = 'spider-forest-4'; const saved: Saved = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } })();
+/** 這個網頁是哪一章：index.html 是第一章，village.html 是第二章。程式同一份 */
+const chapter = document.body.dataset.chapter === 'village' ? village : forest;
+if (chapter === village && !saved.tips) Object.assign(saved, { learned: true, done: ['stone', 'wind'], known: ['fire', 'water', 'stone', 'wind', 'bolt'], tips: ['power', 'mats', 'raid', 'scout', 'stab', 'stir', 'rune', 'ward', 'rest', 'cannon'] }); // 第二章當作第一章的操作都會了，不再教一次
 const known: Element[] = saved.known ?? (saved.tips?.includes('power') || saved.learned ? ['fire', 'water', 'stone', 'wind', 'bolt'] : []); // 接成功過哪些魔法。第三十版以前就玩過的人當作都會了
 if (!saved.known && saved.tips?.includes('ward')) saved.tips.push('cannon', 'rune');
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* 存不了就算了，照常玩 */ } };
@@ -36,9 +40,9 @@ function boot() {
   const frame3d = () => { const h = app.clientHeight, px = (n: string) => parseFloat(getComputedStyle(app).getPropertyValue(n)) || 0; if (!tall) { view.lift = 0; view.far = 1; return; } const top = Math.max(10, px('--st')) + 74, low = Math.max(14, px('--sb')) + 286; view.lift = h / 2 - (top + Math.max(80, h - low - top) * 0.56); view.far = h / 393; };
   const local = (e: { clientX: number; clientY: number }) => turned ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
   touch = phone; document.body.classList.toggle('touch', touch); fit();
-  const canvas = $<HTMLCanvasElement>('stage'); const roll = () => Math.floor(Math.random() * SEEDS); let sim = new Sim(Math.random, roll()); const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }), views: { pixel?: View; real?: View } = {};
+  const canvas = $<HTMLCanvasElement>('stage'); const roll = () => Math.floor(Math.random() * SEEDS); let sim = new Sim(Math.random, roll(), chapter); const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }), views: { pixel?: View; real?: View } = {};
   const viewFor = (real: boolean) => { style.real = real; return views[real ? 'real' : 'pixel'] ??= new View(renderer, sim); }; let view = viewFor(saved.real ?? !phone);
-  let mode: 'title' | 'play' | 'pause' | 'dead' | 'won' | 'shop' = 'title';
+  let mode: 'title' | 'play' | 'pause' | 'dead' | 'won' | 'shop' | 'loot' = 'title', caught = 0; // caught：這一局被發現幾次
   const pad = new Pad($('pad'), local), h = hand(); let foe: Foe | null = null;
   const keys = new Set<string>(), mouse = { l: false, r: false }; let dash = false;
 
@@ -53,7 +57,12 @@ function boot() {
   };
   const styles = () => document.querySelectorAll<HTMLElement>('[data-real]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.real === '1') === view.real))); document.querySelectorAll<HTMLElement>('[data-real]').forEach(b => b.addEventListener('click', () => setStyle(b.dataset.real === '1'))); styles();
   const zoom = $<HTMLInputElement>('zoom'), setZoom = (v: number) => { view.zoom = Math.max(34, Math.min(78, v)); zoom.value = String(view.zoom); saved[tall ? 'tall' : touch ? 'near' : 'zoom'] = view.zoom; save(); }, myZoom = () => setZoom((tall ? saved.tall : touch ? saved.near : saved.zoom) ?? (tall ? 66 : touch ? 54 : 56)); myZoom(); zoom.addEventListener('input', () => setZoom(Number(zoom.value)));
-  const setStick = (push: boolean) => { pad.wheel = !push; saved.push = push; save(); $('how-keys').textContent = push ? '往畫面上下左右開。往車尾那邊是倒車，車頭不掉頭；想掉頭就先往旁邊開' : '前進、煞車和倒車，A、D 是方向盤，車有在動才會轉'; $('how-stick').textContent = push ? '按住左半邊就有搖桿：往畫面哪邊推，車就往那邊開。往車尾那邊拉是倒車，車頭不掉頭；想掉頭就先往旁邊推。推一半是慢慢開，比較安靜' : '按住左半邊就有搖桿：上是前進，下是倒車，左右是方向盤，都以車頭為準。推一半是慢慢開，比較安靜'; document.querySelectorAll<HTMLElement>('[data-push]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.push === '1') === push))); }; document.querySelectorAll<HTMLElement>('[data-push]').forEach(b => b.addEventListener('click', () => setStick(b.dataset.push === '1'))); setStick(!!saved.push);
+  const ways: Record<Drive, { name: string; keys: string; stick: string }> = {
+    screen: { name: '看螢幕', keys: '往畫面上下左右開。往車尾那邊是倒車，車頭不掉頭；想掉頭就先往旁邊開', stick: '按住左半邊就有搖桿：往畫面哪邊推，車就往那邊開。往車尾那邊拉是倒車，車頭不掉頭；想掉頭就先往旁邊推。推一半是慢慢開，比較安靜' },
+    car: { name: '看車頭', keys: 'W 前進，S 後退。只按 A 或 D 是原地旋轉，加上 W、S 就邊開邊轉', stick: '按住左半邊就有搖桿：綠色那半前進，橘色那半後退，左右藍色是原地旋轉。推一半是慢慢開，比較安靜' } };
+  const drive = (): Drive => { const way = touch ? saved.padWay ?? 'screen' : saved.keyWay ?? 'car'; return way === 'screen' ? 'screen' : 'car'; }; // 舊版存過的其他選項都算看車頭。 看著車頭想和看著螢幕想不一樣：鍵盤順著車頭，拇指順著畫面
+  const drives = () => { const d = pad.drive = drive(); $('how-keys').textContent = ways[d].keys; $('how-stick').textContent = ways[d].stick; document.querySelectorAll<HTMLElement>('button[data-drive]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.drive === d))); };
+  document.querySelectorAll<HTMLElement>('button[data-drive]').forEach(b => b.addEventListener('click', () => { saved[touch ? 'padWay' : 'keyWay'] = b.dataset.drive as Drive; save(); drives(); })); drives();
   // 畫質：quality 是 undefined 就自動，不然固定用玩家選的那一級
   let auto = new Auto(top, phone ? 30 : 23), changed = false; const now = () => saved.quality ?? auto.level, refit = () => { const q = steps[now()]; changed = true; view.quality(q); frame3d(); view.resize(Math.min(devicePixelRatio, q.scale)); };
   const setQuality = (n?: number) => { saved.quality = n; save(); if (n === undefined) auto = new Auto(top, phone ? 30 : 23); refit(); document.querySelectorAll<HTMLElement>('[data-q]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === String(n ?? 'auto')))); }; document.querySelectorAll<HTMLElement>('[data-q]').forEach(b => b.addEventListener('click', () => setQuality(b.dataset.q === 'auto' ? undefined : Number(b.dataset.q)))); setQuality(saved.quality);
@@ -62,8 +71,8 @@ function boot() {
 
   // ---------- 遊玩紀錄 ----------
   const browser = /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome|CriOS/.test(navigator.userAgent) ? 'Chrome' : /Firefox|FxiOS/.test(navigator.userAgent) ? 'Firefox' : 'Safari';
-  const VERSION = '第三十三版'; // 每次改版都要改這裡，遊玩紀錄會用到
-  const log = new Log(), about = (kind = '一般') => `${VERSION}，${new Date().toLocaleString('zh-TW', { hour12: false })}，${kind}開局，${phone ? '手機或平板' : '電腦'}，${browser}，${view.real ? '寫實版' : '像素版'}，方向看${saved.push ? '螢幕' : '車頭'}`;
+  const VERSION = chapter === village ? '第二章試玩第一版' : '第三十八版'; // 每次改版都要改這裡，遊玩紀錄會用到
+  const log = new Log(), about = (kind = '一般') => `${VERSION}，${new Date().toLocaleString('zh-TW', { hour12: false })}，${kind}開局，${phone ? '手機或平板' : '電腦'}，${browser}，${view.real ? '寫實版' : '像素版'}，開車方式：${ways[drive()].name}`;
   const copied = (b: HTMLElement, ok: boolean) => { const was = b.dataset.name ??= b.textContent!; b.textContent = ok ? '已複製，可以貼上了' : '請手動複製'; setTimeout(() => { b.textContent = was; }, 2500); };
   /** 先用瀏覽器的複製功能；被擋住就換舊的方法；都不行就把文字攤開讓人自己複製 */
   const copyLog = async (b: HTMLElement) => {
@@ -75,18 +84,18 @@ function boot() {
   document.querySelectorAll<HTMLElement>('[data-log]').forEach(b => b.addEventListener('click', () => void copyLog(b))); $('log-close').addEventListener('click', () => { $('log').hidden = true; });
   addEventListener('pagehide', () => log.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) log.save(); });
   // ---------- 流程 ----------
-  const show = (m: typeof mode) => { if (sim.time > 1 && m !== mode) { if (m === 'pause') { log.note('暫停'); log.save(); } else if (mode === 'pause' && m === 'play') log.note('繼續'); } if (m === 'title') $('title-log').hidden = log.empty; mode = m; view.title = m === 'title'; for (const id of ['title', 'pause', 'dead', 'won', 'shop']) $(id).hidden = id !== m; $('hud').hidden = $('tags').hidden = m !== 'play'; $('meter').hidden = m !== 'play' || !saved.meter; document.body.classList.toggle('playing', m === 'play'); if (m !== 'play') { keys.clear(); mouse.l = mouse.r = false; pad.reset(); } };
+  const show = (m: typeof mode) => { if (sim.time > 1 && m !== mode) { if (m === 'pause') { log.note('暫停'); log.save(); } else if (mode === 'pause' && m === 'play') log.note('繼續'); } if (m === 'title') $('title-log').hidden = log.empty; mode = m; view.title = m === 'title'; for (const id of ['title', 'pause', 'dead', 'won', 'shop', 'loot']) $(id).hidden = id !== m; $('hud').hidden = $('tags').hidden = m !== 'play'; $('meter').hidden = m !== 'play' || !saved.meter; document.body.classList.toggle('playing', m === 'play'); if (m !== 'play') { keys.clear(); mouse.l = mouse.r = false; pad.reset(); } };
   const play = () => { snd.wake(); show('play'); canvas.focus(); };
   /** 開新的一局。種子一樣就是同一片森林；不一樣要花一點時間長景物，先把提示畫出來 */
   const begin = (seed: number, then: () => void, kind?: string) => {
-    const fresh = seed !== sim.world.seed; if (fresh) { $('load').textContent = '正在長出森林'; $('load').hidden = false; }
-    const go = () => { sim = new Sim(Math.random, seed); log.start(sim, about(kind)); sim.paint = saved.paint ?? 1; view.reset(sim); label(); $('load').hidden = true; then(); }; if (fresh) setTimeout(go, 60); else go();
+    const fresh = seed !== sim.world.seed; if (fresh) { $('load').textContent = `正在長出${chapter.place}`; $('load').hidden = false; }
+    const go = () => { sim = new Sim(Math.random, seed, chapter); caught = 0; log.start(sim, about(kind)); sim.paint = saved.paint ?? 1; view.reset(sim); label(); $('load').hidden = true; then(); }; if (fresh) setTimeout(go, 60); else go();
   };
   const seedBox = $<HTMLInputElement>('seed'), label = () => { const n = String(sim.world.seed).padStart(4, '0'); seedBox.value = n; document.querySelectorAll('.seed-now').forEach(e => { e.textContent = n; }); }; label();
   const typed = () => { const n = parseInt(seedBox.value, 10); return Number.isFinite(n) ? Math.abs(n) % SEEDS : sim.world.seed; }, stay = () => { show('title'); $('go').focus(); };
   $('seed-form').addEventListener('submit', e => { e.preventDefault(); begin(typed(), stay); }); $('reroll').addEventListener('click', () => begin(roll(), stay));
-  $('go').addEventListener('click', () => { if (typed() === sim.world.seed) { if (sim.time < 1) log.start(sim, about()); play(); } else begin(typed(), play); }); $('resume').addEventListener('click', play); $('retry').addEventListener('click', () => { sim.respawn(); play(); });
-  for (const id of ['again', 'reset']) $(id).addEventListener('click', () => begin(roll(), play)); document.querySelectorAll('[data-drill]').forEach(b => b.addEventListener('click', () => { const mine = typed(); begin(mode === 'title' ? mine : sim.world.seed, () => { sim.raid.drill(Number((b as HTMLElement).dataset.drill)); play(); }, `試守第 ${(b as HTMLElement).dataset.drill} 波`); }));
+  $('go').addEventListener('click', () => { if (typed() === sim.world.seed) { if (sim.time < 1) log.start(sim, about()); play(); } else begin(typed(), play); }); $('resume').addEventListener('click', play); $('ride').addEventListener('click', play); $('retry').addEventListener('click', () => { sim.respawn(); play(); });
+  for (const id of ['again', 'reset', 'again2']) $(id).addEventListener('click', () => begin(roll(), play)); document.querySelectorAll('[data-drill]').forEach(b => b.addEventListener('click', () => { const mine = typed(); begin(mode === 'title' ? mine : sim.world.seed, () => { sim.raid.drill(Number((b as HTMLElement).dataset.drill)); play(); }, `試守第 ${(b as HTMLElement).dataset.drill} 波`); }));
   for (const id of ['same', 'same2']) $(id).addEventListener('click', () => begin(sim.world.seed, play));
 
   // ---------- 領地的工作台 ----------
@@ -112,9 +121,9 @@ function boot() {
   // ---------- 輸入 ----------
   const used = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyT', 'KeyG', 'KeyZ', 'KeyC', 'KeyP', 'Escape'];
   /** 打開工作台。車還沒停穩就按的話先卸貨，不然剛帶回來的材料不會算進去 */
-  const bench = () => { if (sim.safe) { sim.unload(); const evs = sim.events; sim.events = []; view.play(evs, sim); snd.react(evs); log.step(evs, 0, 0); onEvents(evs); if (mode !== 'shop') openShop(); return; } if (sim.raid.state === 'fight') say('領地正被攻擊', '打退他們，才能用工作台'); else if (sim.inHome) say('先甩掉大巫師'); else say('回到領地才能用'); };
+  const bench = () => { if (!chapter.trade) return; if (sim.safe) { sim.unload(); const evs = sim.events; sim.events = []; view.play(evs, sim); snd.react(evs); log.step(evs, 0, 0); onEvents(evs); if (mode !== 'shop') openShop(); return; } if (sim.raid.state === 'fight') say('領地正被攻擊', '打退他們，才能用工作台'); else if (sim.inHome) say('先甩掉大巫師'); else say('回到領地才能用'); };
   /** 用手指碰就換成手機介面，用滑鼠或鍵盤就換回來。平板接鍵盤也能玩 */
-  const hands = (on: boolean) => { if (touch === on) return; touch = on; document.body.classList.toggle('touch', on); pad.reset(); fit(); myZoom(); gearKey = ''; refit(); };
+  const hands = (on: boolean) => { if (touch === on) return; touch = on; drives(); document.body.classList.toggle('touch', on); pad.reset(); fit(); myZoom(); gearKey = ''; refit(); };
   document.querySelectorAll<HTMLElement>('[data-lay]').forEach(b => b.addEventListener('click', () => { saved.wide = b.dataset.lay === 'wide'; save(); pad.reset(); fit(); myZoom(); refit(); }));
   addEventListener('pointerdown', e => { hands(e.pointerType === 'touch'); }, true); addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) hands(false); });
   addEventListener('pointerup', e => { if (e.pointerType === 'touch') snd.wake(); }, true); // iPhone 要手指碰過才肯出聲，來電後也要重新叫醒
@@ -147,13 +156,13 @@ function boot() {
     const k = (...c: string[]) => c.some(x => keys.has(x)) ? 1 : 0;
     view.yaw += (k('KeyZ') - k('KeyC')) * 1.6 * dt; // Z、C 轉動鏡頭
     const kx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), ky = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
-    const i: Input = { ...idle(view.point(sim)), ...(saved.push ? steer(sim, keyStick(kx, ky, view.yaw), h, dt) : { x: kx, y: ky }), fire: mouse.l, net: mouse.r, crouch: !!k('ShiftLeft', 'ShiftRight'), dash }; dash = false; return i;
+    const i: Input = { ...idle(view.point(sim)), ...(pad.drive === 'car' ? wheelKeys(kx, ky) : steer(sim, keyStick(kx, ky, view.yaw), h, dt)), fire: mouse.l, net: mouse.r, crouch: !!k('ShiftLeft', 'ShiftRight'), dash }; dash = false; return i;
   }
 
   // ---------- 介面 ----------
   let sayT = 0; const say = (t: string, sub = '', ms = 2400) => { $('say-main').textContent = say2(t); $('say-sub').textContent = say2(sub); $('say').hidden = false; clearTimeout(sayT); sayT = window.setTimeout(() => { $('say').hidden = true; }, ms); };
   const float = (x: number, z: number, text: string, color: string, big = false) => { const p = view.project(x, ground(x, z) + 5, z); if (!p) return; const d = document.createElement('b'); d.textContent = text; d.className = big ? 'big' : ''; d.style.cssText = `left:${p.x}px;top:${p.y}px;color:${color}`; $('floats').append(d); setTimeout(() => d.remove(), 900); };
-  $('legend').append(...legend.map(([s, c, h, t]) => { const d = document.createElement('span'); d.append(legendIcon(s, c, h), t); return d; }));
+  $('legend').append(...legend.filter(l => chapter.trade || (l[0] !== 'gate' && l[0] !== 'mat')).map(([s, c, h, t]) => { const d = document.createElement('span'); d.append(legendIcon(s, c, h), t); return d; }));
   const tags = new Map<number, HTMLElement>(), radar = $<HTMLCanvasElement>('radar'), rc = radar.getContext('2d')!; let spilt = 0; const signs = new Map<object, HTMLElement>();
   for (const el of document.querySelectorAll<HTMLElement>('[data-raid]')) el.hidden = !C.raid.on; // 關掉領地遇襲時，說明和捷徑一起收起來
   const nth = () => '零一二三四五六七八九'[sim.raid.wave];
@@ -163,13 +172,19 @@ function boot() {
   function onEvents(evs: Ev[]) {
     for (const e of evs) {
       if (e.t === 'pickup') { if (e.kind !== 'repair' && e.kind !== 'cell') float(e.x, e.z, `${materialName[e.kind]} +${e.n}`, css(matColor(e.kind)), true); }
-      else if (e.t === 'home') { const got = materials.filter(el => e.got[el]).map(el => `${materialName[el]} ${e.got[el]}`).join('、'); brought = got ? `帶回：${got}` : ''; if (sim.raid.state === 'omen') brought = `你一路太吵，第${nth()}波魔法師循著聲音跟來了，離開工作台後 ${C.raid.omen} 秒就到。他們會搶存著的材料；車被打壞的話，最後做的升級會受損。${brought}`; if (e.fresh || nodes.some(n => sim.status(n.id) === 'ok')) openShop(); }
+      else if (e.t === 'home') { const got = materials.filter(el => e.got[el]).map(el => `${materialName[el]} ${e.got[el]}`).join('、'); if (!chapter.trade) continue; brought = got ? `帶回：${got}` : ''; if (sim.raid.state === 'omen') brought = `你一路太吵，第${nth()}波魔法師循著聲音跟來了，離開工作台後 ${C.raid.omen} 秒就到。他們會搶存著的材料；車被打壞的話，最後做的升級會受損。${brought}`; if (e.fresh || nodes.some(n => sim.status(n.id) === 'ok')) openShop(); }
       else if (e.t === 'raidOmen') say(sim.raid.wave < 2 ? '號角聲，有一隊魔法師找到你的領地了' : sim.raid.last ? '號角聲，最後一波，人最多也最強' : `號角聲，第${nth()}波來了，比上次更強`, `${facing(e)}有火光。他們要搬走你存的材料，守在黃圈旁邊`, 6500);
       else if (e.t === 'raidNext') say(sim.raid.final ? '最後一組人快到了，隊長帶著護盾' : '第二組人快到了', `${facing(e)}有火光`, 3500);
       else if (e.t === 'raidGrab') float(e.x, e.z, '在搬你的材料', '#ff8a66', true);
       else if (e.t === 'raidLoot') { float(e.x, e.z, `扛走 ${e.n} 份`, '#ff8a66', true); say('材料被扛走了，快追', '在他離開之前打倒他，就搶得回來。小地圖上閃白光的就是他', 4000); }
       else if (e.t === 'raidSaved') float(e.x, e.z, `搶回 ${e.n} 份`, '#ffd24a', true); else if (e.t === 'raidGone') say(`${e.n} 份材料被帶走了`, '', 2500);
       else if (e.t === 'raidEnd') { const R = sim.raid, back = R.back ? `，搶回 ${R.back} 份` : ''; if (e.outcome === 'fell') { spoils = `${R.lost.length ? `他們搬走了${bill()}。` : ''}${R.harmed ? `「${node(R.harmed).name}」受損，暫時沒有作用，在工作台花 1 份材料就能修好。` : ''}` || '這次沒有損失。'; } else { slow = performance.now() + 1100; say(e.outcome === 'held' ? R.last ? '三波都過去了，領地守住了' : '守住領地了' : '他們退走了', `${e.outcome === 'held' ? `打倒 ${R.down} 個${back}，材料一份都沒少` : `打倒 ${R.down} 個${back}，被搬走${bill()}`}。車修好了，他們掉的材料撿起來就能用${R.last ? '。之後他們不會再來了' : ''}`, 8000); } }
+      else if (e.t === 'spot') caught++;
+      else if (e.t === 'work') tip('work', true, '拆越久越大聲，壓低就停手躲好');
+      else if (e.t === 'stolen') { float(e.x, e.z, '到手', '#7ff6ff', true); }
+      else if (e.t === 'bell') say('鐘響了', '箱子的封印亮著，領地也藏不住你', 4500);
+      else if (e.t === 'cooled') tip('cooled', true, '封印熄了，甩掉他就能回領地');
+      else if (e.t === 'fitted') setTimeout(() => { if (sim.heist?.state === 'home') booty(); }, 1500);
       else if (e.t === 'spill') spilt = e.n;
       else if (e.t === 'respawn') { if (sim.raid.state === 'done' && sim.raid.harmed) say(`「${node(sim.raid.harmed).name}」受損了`, '回工作台修'); }
       else if (e.t === 'throw') { if (e.grade === 'perfect' || sim.stats.reflect >= 3) { saved.learned = true; save(); } if (e.grade === 'perfect') float(e.x, e.z, '金色', '#ffd24a', true); }
@@ -181,12 +196,16 @@ function boot() {
       else if (e.t === 'store') { if (e.n >= C.cannon.full) tip('cannon', true, '蓄能砲滿了，重新按一次左鍵'); }
       else if (e.t === 'bossHit') { if (e.damage >= 9) float(e.x, e.z, String(Math.round(e.damage)), '#ffd24a', true); }
       else if (e.t === 'gateOpen') say('石門打開了', '', 4000);
-      else if (e.t === 'die') { setTimeout(() => { if (sim.phase === 'dead') { $('dead-text').textContent = spilt ? `${spilt} 份材料掉在原地，開回去就能撿` : ''; if (spoils) $('dead-text').textContent = `領地沒守住。${spoils}${sim.raid.harmed ? '其他升級都還在。' : '做好的升級都還在。'}${spilt ? `身上的 ${spilt} 份材料掉在領地裡。` : ''}`; $('dead-text').textContent = say2($('dead-text').textContent!); spoils = ''; show('dead'); } }, 1300); }
+      else if (e.t === 'die') { setTimeout(() => { if (sim.phase === 'dead') { $('dead-text').textContent = spilt ? `${spilt} 份材料掉在原地，開回去就能撿` : sim.heist?.state === 'dropped' ? '藍圖箱掉在原地，開回去就能撿' : ''; if (spoils) $('dead-text').textContent = `領地沒守住。${spoils}${sim.raid.harmed ? '其他升級都還在。' : '做好的升級都還在。'}${spilt ? `身上的 ${spilt} 份材料掉在領地裡。` : ''}`; $('dead-text').textContent = say2($('dead-text').textContent!); spoils = ''; show('dead'); } }, 1300); }
       else if (e.t === 'win') { const s = sim.stats, m = Math.floor(sim.time / 60), rows: [string, string][] = [['用時', `${m} 分 ${Math.floor(sim.time % 60)} 秒`], ['射回火球', `${s.reflect} 次，金色 ${s.perfect} 次`], ['打碎滾石', `${s.smash} 次`], ['扛過龍捲風', `${s.wind} 次`], ['接住閃電', `${s.charge} 次`], ['偷襲', `${s.sneak} 次`], ['衝撞', `${s.ram} 次，充能 ${s.power} 次`], ['打倒魔法師', `${s.kill} 個`], ['打破護盾', `${s.broke} 次`], ['回領地', `${s.trips} 趟`], ['甩掉大巫師', `${s.escape} 次`], ...(C.raid.on ? [['守領地', sim.raid.record.length ? `${sim.raid.record.length} 波，守住 ${sim.raid.record.filter(r => r.outcome !== 'fell').length} 波，被搬走 ${sim.raid.record.reduce((n, r) => n + r.lost, 0)} 份` : '沒有遇到'] as [string, string]] : []), ['做好的升級', `${sim.modules.size + sim.broken.size} 個`], ['車體全毀', `${sim.deaths} 次`]]; $('score').replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; })); show('won'); }
       if (e.t === 'die') spilt = evs.some(e => e.t === 'spill') ? spilt : 0;
       if (e.t === 'hurt') { $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on'); }
     }
   }
+  /** 一排排的成績 */
+  const score = (id: string, rows: [string, string][]) => $(id).replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
+  /** 把藍圖帶回領地：裝好了，告訴他多了什麼能力，開出去就能用 */
+  const booty = () => { const J = sim.heist!, up = node(J.loot); $('loot-name').textContent = `${up.name}裝好了`; $('loot-text').textContent = say2(up.text); score('loot-score', [['用時', `${Math.floor(sim.time / 60)} 分 ${Math.floor(sim.time % 60)} 秒`], ['拆箱', `動手 ${J.tries} 次`], ['被發現', `${caught} 次`], ['被追', `${Math.round(J.chased)} 秒`], ['車體全毀', `${sim.deaths} 次`]]); show('loot'); $('ride').focus(); };
   let wasGold = false, wasRock = false;
   /** 教學：每一種這輩子只出現一次，換一局也不會再出現；畫面上已經有別的文字時先等等 */
   const tip = (id: string, when: boolean, text: string) => { saved.tips ??= []; if (!when || saved.tips.includes(id) || !$('say').hidden || !$('warn').hidden) return; saved.tips.push(id); save(); say(text, '', 4500); fresh = { id, at: performance.now() }; };
@@ -195,6 +214,7 @@ function boot() {
   const cut = () => { if (!fresh) return; if (performance.now() - fresh.at < 2000) { saved.tips = saved.tips!.filter(t => t !== fresh!.id); save(); $('say').hidden = true; } fresh = null; };
   function coach() {
     if (sim.hunter.state !== 'away' || sim.raid.on) return; // 大巫師在的時候、守家的時候不插嘴
+    if (sim.heist) return; // 第二章的提示都跟著事件走
     const c = sim.car, idleFoe = sim.mages.filter(m => m.state === 'patrol' || m.state === 'search'), dist = (m: { x: number; z: number }) => Math.hypot(m.x - c.x, m.z - c.z);
     tip('power', c.charged > 0, '車頭燒紅了，按空白鍵撞他');
     tip('mats', idleFoe.some(m => dist(m) < 40), '打倒魔法師會掉材料，帶回領地換升級');
@@ -221,8 +241,8 @@ function boot() {
     const key = [...sim.modules, '|', ...sim.broken, sim.car.cells, sim.car.steam, '|', ...materials.map(el => sim.carry[el])].join(), box = $('gear'); if (key === gearKey) return; gearKey = key; box.replaceChildren();
     if (sim.load) { const d = document.createElement('div'); d.className = 'haul'; d.append(...materials.filter(el => sim.carry[el]).map(el => chip(el, sim.carry[el]))); box.append(d); }
     for (const id of sim.broken) { const d = document.createElement('div'); d.className = 'harm'; add(d, 'b', node(id).name); add(d, 'span', '受損，回工作台修'); box.append(d); }
-    // 只列名字，正在用的才多附一句現在的狀態
-    if (sim.modules.size) add(box, 'p', [...sim.modules].map(id => id === 'cannon' && sim.car.cells ? `${node(id).name} ${sim.car.cells}／${C.cannon.full}` : node(id).name).join('、'));
+    // 只列名字，正在用的才多附一句現在的狀態。這一章的升級一開始就裝好、不會變的話，就不列
+    if (sim.modules.size && chapter.trade) add(box, 'p', [...sim.modules].map(id => id === 'cannon' && sim.car.cells ? `${node(id).name} ${sim.car.cells}／${C.cannon.full}` : node(id).name).join('、'));
   }
   /** 離石門多遠 */
   const away = () => Math.round(Math.hypot(sim.world.gate.x - sim.car.x, sim.world.gate.z - sim.car.z));
@@ -230,11 +250,11 @@ function boot() {
   function thumbs() {
     const c = sim.car, t = sim.threat(), now = !!t?.near && !c.net && sim.slots > 0 && c.overheated <= 0, gold = sim.orbAim()?.grade === 'perfect', set = (id: string, cls: string, on: boolean) => $(id).classList.toggle(cls, on);
     set('t-net', 'now', now || gold); set('t-net', 'off', c.overheated > 0 || (sim.slots <= 0 && !sim.orb)); set('t-dash', 'off', c.thrust < 1); set('t-dash', 'now', c.charged > 0); set('t-low', 'held', c.crouch); set('t-fire', 'off', c.energy < C.gun.energy); set('t-fire', 'now', c.cells >= C.cannon.full);
-    $('t-net-text').textContent = sim.orb ? '放開射回' : sim.gust ? '按住' : '接招'; $('t-shop').hidden = !sim.safe;
+    $('t-net-text').textContent = sim.orb ? '放開射回' : sim.gust ? '按住' : '接招'; $('t-shop').hidden = !sim.safe || !chapter.trade;
   }
   function hud() {
     const c = sim.car; bar('b-hp', c.hp / C.car.hp); bar('b-en', c.energy / 100); bar('b-th', c.thrust / C.car.dashCharges); bar('b-he', c.overheated > 0 ? 1 : c.heat / 100); $('k-dash').classList.toggle('lit', c.charged > 0); $('b-en').classList.toggle('over', c.overload > 0); $('row-he').classList.toggle('hot', c.heat > 65 || c.overheated > 0);
-    $('left').textContent = sim.raid.on ? `領地存著 ${materials.reduce((n, el) => n + sim.store[el], 0)} 份材料` : sim.gateOpen ? `石門開了，跟著燈籠走，${away()} 公尺` : sim.modules.has('core') ? `到石門前打敗大巫師，${away()} 公尺` : sim.branches >= CORE_BRANCHES ? '目標：回領地做破咒核心' : `目標：破咒核心，分支 ${sim.branches}／${CORE_BRANCHES}`; gear(); stalk(); $('k-e').hidden = !sim.safe; $('k-dash').classList.toggle('off', c.thrust < 1); $('k-net').classList.toggle('off', c.overheated > 0 || (sim.slots <= 0 && !sim.orb));
+    $('left').textContent = sim.heist ? sim.heist.task : sim.raid.on ? `領地存著 ${materials.reduce((n, el) => n + sim.store[el], 0)} 份材料` : sim.gateOpen ? `石門開了，跟著燈籠走，${away()} 公尺` : sim.modules.has('core') ? `到石門前打敗大巫師，${away()} 公尺` : sim.branches >= CORE_BRANCHES ? '目標：回領地做破咒核心' : `目標：破咒核心，分支 ${sim.branches}／${CORE_BRANCHES}`; gear(); stalk(); { const J = sim.heist; if (J && J.state === 'set' && J.near && J.locked && !c.crouch) tip('locked', true, '有人在打你，箱子鎖住了，先甩掉他'); } $('k-e').hidden = !sim.safe || !chapter.trade; $('k-dash').classList.toggle('off', c.thrust < 1); $('k-net').classList.toggle('off', c.overheated > 0 || (sim.slots <= 0 && !sim.orb));
     $('hide').textContent = sim.raid.state === 'omen' && sim.safe ? '他們快到了。按 E 還能用工作台，花掉的材料就搶不走' : sim.raid.state === 'fight' ? sim.inHome ? '領地正被攻擊，藏不住你，也不能修車' : '' : ''; $('hide').textContent = say2($('hide').textContent!); $('hide').hidden = !$('hide').textContent; if (touch) thumbs();
     // 來襲提示
     let hold = 0; const o = sim.orbAim(), t = sim.threat(), w = $('warn'), gold = '#ffd24a', warn = (sign: string, text: string, color: string, now = false) => { w.hidden = false; w.classList.toggle('now', now); w.style.setProperty('--c', color); $('warn-sign').textContent = sign; $('warn-text').textContent = say2(text); $('warn-text').hidden = !text; w.classList.toggle('busy', sim.slots <= 0 && !o && !sim.gust || c.overheated > 0); }, first = (el: Element, text: string) => known.includes(el) ? '' : text; // 接成功過一次的魔法，之後只剩圖示
