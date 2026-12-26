@@ -1,5 +1,7 @@
 /** 地圖：一個種子長出一片森林，同一個種子永遠一樣。這裡只有資料，沒有畫面。 */
 import type { Element } from './config';
+import type { LampPost } from './lamp';
+import type { Door, House } from './house';
 
 export function rng(seed: number) {
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -28,8 +30,7 @@ export interface Obstacle { x: number; z: number; r: number; kind: Kind; h: numb
 export interface Spawn { el: Element; x: number; z: number; face: number; group: number; ambush?: number; /** 固定巡邏路線，沒有的話就在原地附近晃 */ route?: { x: number; z: number }[]; /** 1 初級；2 中級，身上有護盾，會掉兩份材料 */ level: 1 | 2 }
 /** 地上的東西：修理包、電池，或某種元素的材料（n 份） */
 export interface Pickup { kind: Element | 'rune' | 'repair' | 'cell'; x: number; z: number; taken: boolean; n?: number; /** 打鬥中掉下來的，不會重新補上。材料的話是車壞掉時掉的 */ lost?: boolean }
-/** 房子：中心、寬、深、牆高。roof 是屋頂顏色的編號 */
-export interface House { x: number; z: number; w: number; d: number; h: number; roof: number }
+export type { House, Door } from './house';
 export interface Spot { x: number; z: number; r: number }
 
 /** 遭遇點。band：0 近處、1 中段、2 深處 */
@@ -166,7 +167,7 @@ export function makeWorld(seed = 7) {
   const m = hit.map; let way: ReturnType<typeof wayTo> | null = null; const dist = (x: number, z: number) => roadDist(m.paths, x, z);
   return {
     /** 每張地圖不一樣的名字，畫面靠它知道要不要重長景物 */ key: `forest-${seed}`,
-    /** 以下幾樣只有村莊才有：房子、可以偷的東西、鐘樓、巷子裡怎麼走 */ houses: [] as House[], prize: null as { x: number; z: number } | null, bell: null as { x: number; z: number } | null, via: null as ((ax: number, az: number, bx: number, bz: number) => { x: number; z: number }) | null,
+    /** 以下幾樣只有村莊才有：房子、可以偷的東西、鐘樓、巷子裡怎麼走 */ houses: [] as House[], doors: [] as Door[], prize: null as { x: number; z: number } | null, bell: null as { x: number; z: number } | null, /** 高塔上的聚光燈，一座塔一盞 */ lamps: [] as LampPost[], /** 村莊多大：1 小，2 大 */ size: 1, via: null as ((ax: number, az: number, bx: number, bz: number) => { x: number; z: number }) | null,
     ...m, seed, tries: hit.tries, toGate: (x: number, z: number) => (way ??= wayTo(m.gate, m.obstacles, dist))(x, z), obstacles: m.obstacles.map(o => ({ ...o })), pickups: m.pickups.map(p => ({ ...p })), roadDist: dist,
   };
 }

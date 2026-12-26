@@ -75,10 +75,16 @@ export const config = {
   },
   /** 固定巡邏的看守：走多快、走到每個點停幾秒張望 */
   guard: { walk: 2.6, pause: 2.2 },
-  /** 偷東西。reach：停在多近拆得到；time：總共要拆幾秒，可以分好幾次；quiet、noise：剛開始和最大聲時傳多遠，grow：連續拆幾秒後最大聲，calm：停手後每秒降回幾秒；stir：每秒增加的動靜，從安靜到最大聲。
+  /** 偷東西。reach：停在多近拆得到；time：總共要拆幾秒，可以分好幾次；quiet、noise：剛開始和最大聲時傳多遠，still：連續拆幾秒以內都只有 quiet 那麼小聲，grow：再過幾秒後最大聲，calm：停手後每秒降回幾秒；stir：每秒增加的動靜，從安靜到最大聲。
    *  look：看守多近看得到東西不見了，grace：得手後至少幾秒才會被發現，notice：沒人看到的話，最晚幾秒後也會敲鐘；search：敲鐘後看守找幾秒；
    *  hot：箱子上的封印亮幾秒，這段時間大巫師追得到，again：掉了再撿回來時只亮這麼久，pulse：每幾秒洩漏一次位置，hum：那一下看守聽得到多遠；weight：箱子掛在車上，和帶著幾份材料一樣吵 */
-  heist: { reach: 5, lock: 34, time: 7, quiet: 5, noise: 26, grow: 5, calm: 0.3, stir: [2, 9], look: 17, grace: 2, notice: 12, search: 22, hot: 28, again: 14, pulse: 4, hum: 16, weight: 5 },
+  heist: { reach: 5, lock: 34, time: 7, quiet: 5, noise: 26, still: 3.2, grow: 3, calm: 0.8, stir: [2, 9], look: 17, grace: 0.5, notice: 1, search: 22, hot: 28, again: 14, pulse: 4, hum: 16, weight: 5 },
+  /** 鐘響後從房子裡跑出來的人。count：一共幾個，again：撿回箱子時再出來幾個，most：場上同時最多幾個；first：鐘響後幾秒開第一扇門，gap：每隔幾秒一批，batch：一批幾個；
+   *  near：門離車這麼近就不開，far：太遠的也不開；run：跑多快，車子全速是 12.6；search：找幾秒；gone：封印熄了以後，離你這麼遠的人就回家 */
+  rouse: { count: 10, again: 5, most: 10, first: 0.4, gap: 0.8, batch: 2, near: 12, far: 60, run: 7.2, search: 12, gone: 40 },
+  /** 高塔上的聚光燈。height：燈有多高，越高影子越短；radius：光圈多大；speed：掃得多快；need：照到幾秒才算看到你；hold：看到後在那裡盯幾秒；follow：盯著時跟得多快，比車慢才甩得掉；
+   *  calls：每次叫幾個看守來找；gap：隔幾秒來一個；search：他們找幾秒 */
+  lamp: { height: 13, radius: 4.6, speed: 8, need: 0.6, hold: 3, follow: 6, calls: 3, gap: 2.5, search: 14 },
   /** 領地：停在裡面 dock 秒就會卸下材料、修好車 */
   home: { dock: 0.5 },
   /** 領地遇襲。loud：帶著材料停進領地時，動靜超過這個數字就會引來一隊人；omen：預兆幾秒；far：從多遠的地方進來；

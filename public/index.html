@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>蜘蛛車森林</title>
+<title>魔法世界與機械堡壘</title>
 <meta name="claude:search" content="A top-down 3D browser game for keyboard and mouse or phone touch controls. The player drives an eight-legged wheeled spider truck with springy suspension over the hills of a dark misty glowing forest, in a pixel-textured or a realistic look, hides behind trees and ferns, takes elemental materials from defeated wizards back to a hidden home base to build truck upgrades on a tech tree, breaks magic shields with charged rams, is hunted by an unbeatable great wizard who arrives when the player makes too much noise, sneaks up on patrolling wizards using their visible sight cones, turns nearly invisible with mirror-like digital camouflage, and counters wizards by catching fireballs and slinging them back, smashing boulders, bracing against tornadoes, and absorbing lightning. Similar to stealth action and vehicle combat games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="data:,">
@@ -22,7 +22,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .sheet{position:fixed;overflow:auto;display:flex;flex-direction:column;gap:18px}
 #title{inset:0 auto 0 0;width:min(480px,100%);padding:clamp(20px,5vh,56px) clamp(20px,4vw,56px);background:linear-gradient(90deg,#0c1614f2 60%,#0c161400);justify-content:safe center}
-h1{font-size:clamp(38px,5vw,52px);line-height:1.05;font-weight:900;margin:0}h2{font-size:32px;line-height:1.1;font-weight:900;margin:0}p{margin:0;max-width:34em}
+h1{font-size:clamp(38px,5vw,52px);line-height:1.05;font-weight:900;margin:0;word-break:keep-all}h2{font-size:32px;line-height:1.1;font-weight:900;margin:0}p{margin:0;max-width:34em}
 .keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:0;font-size:15px}.keys dt{font-weight:900;color:var(--gold)}.keys dd,.score dd{margin:0}
 body[data-chapter=forest] .ch2,body[data-chapter=village] .ch1{display:none!important}
 #pause,#dead,#won,#loot{inset:0;margin:auto;width:min(520px,calc(100% - 32px));height:max-content;max-height:calc(100% - 32px);background:#0c1614f0;padding:28px 32px}
@@ -41,20 +41,21 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
 #wake.side{position:absolute;right:calc(100% + 8px);top:0;margin:0}#wake span{color:var(--c);font-size:28px;font-weight:900;line-height:1}#wake.soon{--c:#ff4a2a;animation:wake .24s infinite alternate}@keyframes wake{to{transform:scale(1.16)}}
 #tags strong.open{background:#ffd24a;color:#0c1614}
 #boss{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:3px;text-shadow:0 1px 3px #000}#boss b{background:#fff6e0;color:#0c1614;font-weight:900;font-size:17px;line-height:1;padding:5px 7px;text-shadow:none}#boss i{width:84px;height:6px;background:#000a}#boss u{display:block;height:100%;background:var(--gold);transform-origin:left}#boss em{font-style:normal;font-size:14px;font-weight:700;line-height:1}
-#cross.off{opacity:.5}
-#cross{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px;background:linear-gradient(#fff,#fff) 50% 0/2px 8px,linear-gradient(#fff,#fff) 50% 100%/2px 8px,linear-gradient(#fff,#fff) 0 50%/8px 2px,linear-gradient(#fff,#fff) 100% 50%/8px 2px;background-repeat:no-repeat;filter:drop-shadow(0 0 2px #000)}
+#cross{position:absolute;left:0;top:0;width:80px;height:80px;margin:-40px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80' fill='none'%3E%3Cg stroke='%23060a09' stroke-opacity='.85'%3E%3Cpath d='M2 40H20M60 40H78M40 60V78M40 2V20' stroke-width='6'/%3E%3Cpath d='M20 40H33M47 40H60M40 47V60M40 20V33M26 37V43M54 37V43M37 54H43M37 26H43' stroke-width='4'/%3E%3C/g%3E%3Cg stroke='%23e4e6d8'%3E%3Cpath d='M2 40H20M60 40H78M40 60V78M40 2V20' stroke-width='3'/%3E%3Cpath d='M20 40H33M47 40H60M40 47V60M40 20V33M26 37V43M54 37V43M37 54H43M37 26H43' stroke-width='1.6'/%3E%3C/g%3E%3Ccircle cx='40' cy='40' r='2.6' fill='%23060a09'/%3E%3Ccircle cx='40' cy='40' r='1.5' fill='%23e4e6d8'/%3E%3C/svg%3E") 50%/contain no-repeat}
+#cross.off{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80' fill='none'%3E%3Cg stroke='%23060a09' stroke-opacity='.85'%3E%3Cpath d='M2 40H20M60 40H78M40 60V78M40 2V20' stroke-width='6'/%3E%3C/g%3E%3Cg stroke='%23b9674a'%3E%3Cpath d='M2 40H20M60 40H78M40 60V78M40 2V20' stroke-width='3'/%3E%3C/g%3E%3Cpath d='M35 35L45 45M45 35L35 45' stroke='%23060a09' stroke-opacity='.85' stroke-width='4'/%3E%3Cpath d='M35 35L45 45M45 35L35 45' stroke='%23b9674a' stroke-width='1.6'/%3E%3C/svg%3E")}
+@media(pointer:coarse){#cross{width:60px;height:60px;margin:-30px}}
 #warn{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);display:flex;align-items:center;background:#0c1614e0;font-size:19px;font-weight:700;padding-right:16px;gap:12px;width:max-content;max-width:calc(100% - 32px)}
 #warn.now{outline:3px solid var(--gold);font-size:24px}
 #warn-bar{position:absolute;left:0;bottom:0;width:100%;height:6px;background:var(--gold);transform-origin:left}
 #warn-sign{background:var(--c);color:#0c1614;font-weight:900;font-size:28px;line-height:1;padding:10px}
 #say{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);text-align:center;width:max-content;max-width:min(560px,calc(100% - 360px));text-shadow:0 1px 5px #000,0 0 12px #000}#say-main{font-size:26px;font-weight:900;line-height:1.25}#say-sub{font-size:17px}
 #gear{position:absolute;left:20px;top:52px;width:240px;display:grid;gap:5px;font-size:14px;line-height:1.35;text-shadow:0 1px 4px #000}#gear>div:not(.haul){display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px}#gear>div>b{color:#ffc34d}#gear em{font-style:normal;color:#ffb45a}.haul{display:flex;flex-wrap:wrap;gap:4px 10px}@media(max-width:760px){#gear{width:150px}#gear>div>span:not(.chip){display:none}}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;white-space:nowrap}.chip b{background:var(--c);color:#0c1614!important;font-weight:900;line-height:1;padding:4px;text-shadow:none}.chip i{font-style:normal}.chip.none{opacity:.45}.chip.lack i{color:#ff9a7a}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;white-space:nowrap}.chip b{background:var(--c);color:#0c1614!important;font-weight:900;line-height:1;padding:4px;text-shadow:none}.chip i{font-style:normal}.chip.none{opacity:.45}.node .chip i{color:#fff}.chip.lack i,.node .chip.lack i{color:#ff6f5a}
 .sheet .rule{border-left:4px solid var(--gold);padding-left:14px}.sheet .rule b{color:var(--gold)}#shop{inset:0;background:#0c1614f5;padding:clamp(12px,3vh,40px) clamp(16px,4vw,56px);gap:12px}#shop header{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}#shop-store{display:flex;flex-wrap:wrap;gap:8px 18px}#shop-store .chip{font-size:17px}#shop-note{color:var(--gold);font-weight:700;min-height:1.5em;max-width:none}#shop-line{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between}#shop-goal{font-weight:700}#leave{margin-left:auto}
 #shop-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}#shop-tree section{display:grid;gap:10px;align-content:start}#shop-tree h3{margin:0;font-size:22px;font-weight:900;line-height:1.2}#shop-tree p{font-size:14px;color:#b9c8c0}
 .node{display:grid;gap:6px;text-align:left;padding:14px;font-weight:500;align-content:start;min-height:min(150px,17vh);grid-template-rows:auto 1fr auto}.node>b{font-size:18px;font-weight:900}.node>span{font-size:14px;line-height:1.5}.node div{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.node em{font-style:normal;font-size:14px;font-weight:700}
 .node:disabled{cursor:default}.node:disabled:hover{background:#ffffff1c}.node.ok{background:#5b4a17;outline:2px solid var(--gold)}.node.ok:hover{background:#7a6420}.node.ok em{color:var(--gold)}.node.done,.node.done:hover{background:#1f5a48}.node.done em{color:#9ff0bf}.node.later,.node.locked,.node.later:hover,.node.locked:hover{background:#ffffff0d;color:#a9b8b0}.node.broken,.node.broken:disabled:hover{background:#6b2417;outline:2px solid #ff6a3a}.node.broken:hover{background:#8a3020}.node.broken em{color:#ffb39a}#gear .harm b,#gear .harm span{color:#ff8a66}.node.fresh{animation:lit .8s}@keyframes lit{from{background:var(--gold)}}
-#shop-core .node{width:100%;min-height:0;padding:10px 14px;grid-template:auto/auto 1fr auto;gap:18px;align-items:center}#boss #boss-safe{color:#ffb59c;background:#0c1614d0;padding:4px 7px}#shop-goal{max-width:none;font-weight:700}#boss #boss-hp{background:#ff4a2a}#boss #boss-life{width:120px;height:9px}
+#shop-core .node{width:100%;min-height:0;padding:10px 14px;grid-template:none;gap:6px}#boss #boss-safe{color:#ffb59c;background:#0c1614d0;padding:4px 7px}#shop-goal{max-width:none;font-weight:700}#boss #boss-hp{background:#ff4a2a}#boss #boss-life{width:120px;height:9px}
 @media(max-width:900px){#shop-core .node{grid-template:none}#shop-tree{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #power{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);text-align:center;color:var(--gold);font-weight:900;font-size:20px;text-shadow:0 1px 5px #000}#power i{display:block;height:5px;margin-top:5px;background:#0008}#power u{display:block;height:100%;background:var(--gold);transform-origin:left}#k-dash.lit span{color:var(--gold);font-weight:900}
 #hide{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);font-size:15px;color:#c9f0c0;text-shadow:0 1px 4px #000;text-align:center}
@@ -121,7 +122,7 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
 </head>
 <body data-chapter="forest">
 <div id="app">
-<canvas id="stage" tabindex="-1" aria-label="蜘蛛車森林遊戲畫面"></canvas>
+<canvas id="stage" tabindex="-1" aria-label="魔法世界與機械堡壘遊戲畫面"></canvas>
 <div id="load" role="status">正在長出地圖</div>
 <div id="tags"></div><div id="floats"></div>
 <div id="hud" hidden>
@@ -151,9 +152,9 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
   <button id="t-shop" hidden>工作台</button><button id="t-pause" aria-label="暫停">暫停</button>
 </div>
 <section id="title" class="sheet" hidden>
-  <h1>蜘蛛車森林<span class="ch2"><br>第二章試玩</span></h1>
-  <p class="ch2">倉庫裡有一張升級的藍圖，偷到手、帶回領地，車子馬上就裝得上。開到箱子旁邊停下來就會拆，拆越久越大聲；看守走近就壓低，展開迷彩躲好，等他走開再繼續。</p>
-  <p class="rule ch2"><b>有人在打你的時候，箱子會鎖住。</b>得手之後鐘會響，箱子的封印亮著時領地也藏不住你。撐到封印熄掉、甩掉大巫師，再開回家。</p>
+  <h1>魔法世界與<wbr>機械堡壘<span class="ch2"><br>村莊試玩</span></h1>
+  <p class="ch2">倉庫裡有一張升級的藍圖，偷到手、帶回領地，車子馬上就裝得上。開到箱子旁邊停下來就會拆，前三秒很小聲，之後越來越吵，可以分幾次拆。看守走進院子就壓低躲好，等他出去再繼續；在別處開一槍，他們也會過去找。塔上的聚光燈照得穿迷彩，要躲到房子或牆後面；被照到，看守會一個個走過來找你。</p>
+  <p class="rule ch2"><b>有人在打你的時候，箱子會鎖住。</b>得手一秒後鐘就會響，村裡的人會從房子裡跑出來，別戀戰，快撤。箱子的封印亮著時領地也藏不住你。撐到封印熄掉、甩掉大巫師，再開回家。</p>
   <p class="ch1">你是這裡唯一的機械師，他們在獵捕你。打倒魔法師會掉材料，帶回領地就能換成車子的升級。越往深處，魔法師越強，掉的材料也越多。開槍、衝撞、身上的材料都會留下動靜，動靜滿了，大巫師就會來。<span data-raid hidden>帶著材料吵吵鬧鬧回家，也會有一隊魔法師跟來搶，一局最多三波。車在守家時被打壞，最後做的升級會受損，要花材料修。</span></p>
   <p class="rule ch1"><b>大巫師一開始打不死，被他盯上就逃。</b>把工作台上任兩條分支做到底，再做最下面的破咒核心，就能到石門前打贏他，離開這片森林。</p>
   <div><button id="go" class="main">開始</button> </div>
@@ -161,7 +162,7 @@ label{display:grid;gap:4px}input[type=range]{width:100%;height:28px;accent-color
   <div class="row" role="group" aria-label="直接試守領地" data-raid hidden><button data-drill="1">試守第一波</button><button data-drill="2">試守第二波</button><button data-drill="3">試守第三波</button></div>
   <div class="row" id="title-log" hidden><button data-log>複製上次的遊玩紀錄</button></div>
   <p class="aside" data-raid hidden>「試守」會開新的一局，車子先裝好那時候大概會有的升級，魔法師馬上就來。</p>
-  <form id="seed-form"><label for="seed"><span class="ch1">森林編號：每局都會換，輸入舊的就能重玩同一片</span><span class="ch2">村莊編號：每局都會換，輸入舊的就能重玩同一座</span></label><div class="row"><input id="seed" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"><button>長出這個</button><button type="button" id="reroll">換一個</button></div></form>
+  <form id="seed-form"><label for="seed"><span class="ch1">森林編號：每局都會換，輸入舊的就能重玩同一片</span><span class="ch2">村莊編號：每局都會換，輸入舊的就能重玩同一座。<b id="town-size"></b></span></label><div class="row"><input id="seed" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"><button>長出這個</button><button type="button" id="reroll">換一個</button></div></form>
   <dl class="keys fingers"><dt>左手</dt><dd id="how-stick"></dd><dt>射擊</dt><dd>按住連射，自動瞄準車頭前方 120 度裡的人。往後拉搖桿就能邊退邊打，車頭會對著敵人</dd><dt>接招</dt><dd>按住接住飛來的魔法，會自動轉向它。火球繞到金色那段時放開，就射回去</dd><dt>衝刺</dt><dd>閃招。接到招、車頭燒紅時，對著人按就是充能衝撞</dd><dt>壓低</dt><dd>按一下壓低，再按一下恢復。停住會展開鏡面迷彩，繞到背後開槍最痛</dd></dl>
   <dl class="keys typed">
     <dt>WASD</dt><dd id="how-keys"></dd><dt>滑鼠</dt><dd>瞄準，滾輪拉近拉遠</dd><dt>左鍵</dt><dd>機槍，只能射車頭前方 120 度，從背後偷襲最痛</dd><dt>右鍵</dt><dd>反制所有魔法，一次只能接一招。接到會補能量，下一次衝撞更痛、車也不受損。按住時車速減半</dd><dt>Shift 按住</dt><dd>壓低，看見視線範圍。停住會展開鏡面迷彩</dd><dt>空白鍵</dt><dd>衝刺閃招，可以連衝三次。也能撞飛魔法師，但車會受損、很吵</dd><dt class="ch1">E</dt><dd class="ch1">在領地裡打開工作台</dd><dt>Z、C</dt><dd>轉動鏡頭</dd>

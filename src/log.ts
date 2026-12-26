@@ -77,7 +77,7 @@ export class Log {
       case 'raidGroup': n(`一組人到了，還有 ${s.raid.left} 個`); break; case 'raidLoot': n(`被扛走 ${e.n} 份`); break; case 'raidSaved': n(`搶回 ${e.n} 份`); break; case 'raidGone': n(`${e.n} 份被帶走`); break;
       case 'raidEnd': n(`【來襲結束】第 ${s.raid.wave} 波：${END[e.outcome]}，打倒 ${s.raid.down} 個，損失 ${this.bag(s.raid.bill)}${s.raid.harmed ? `，「${node(s.raid.harmed as Upgrade).name}」受損` : ''}`); break;
       case 'work': n(`開始拆箱子，第 ${s.heist!.tries} 次，已經拆了 ${Math.round(s.heist!.done * 100)}%`); break; case 'workStop': n(`停手，拆了 ${Math.round(e.done * 100)}%，連續拆了 ${s.heist!.strain.toFixed(1)} 秒`); break;
-      case 'stolen': n(`【得手】箱子拆下來了，${stir}`); break; case 'bell': n('敲鐘，村子開始搜索'); break; case 'cooled': n('封印熄了'); break; case 'partDrop': n('箱子掉在路上'); break; case 'regain': n('撿回箱子，封印又亮了'); break; case 'fitted': n(`【帶回領地】裝上「${node(s.heist!.loot).name}」，被追了 ${Math.round(s.heist!.chased)} 秒`); break;
+      case 'stolen': n(`【得手】箱子拆下來了，${stir}`); break; case 'lit': n(`被塔上的燈照到，第 ${s.lampTimes} 次（${this.where()}）`); break; case 'bell': n('敲鐘，村裡的人都跑出來了'); break; case 'cooled': n(`封印熄了，一共跑出來 ${s.heist!.rouse.total} 個`); break; case 'partDrop': n('箱子掉在路上'); break; case 'regain': n('撿回箱子，封印又亮了'); break; case 'fitted': n(`【帶回領地】裝上「${node(s.heist!.loot).name}」，被追了 ${Math.round(s.heist!.chased)} 秒`); break;
       case 'die': n(`【車壞了】第 ${s.deaths} 次，${this.where()}，${stir}，大巫師${s.hunter.here ? '在場' : '不在'}${s.hunter.here && !s.modules.has('core') ? `，還沒有核心，打中他 ${this.vain} 下` : ''}`); break; case 'spill': n(`掉了 ${e.n} 份材料`); break; case 'respawn': n('從領地重來'); break; case 'win': n('【過關】'); break;
     }
     void all;
@@ -85,7 +85,7 @@ export class Log {
   /** 這一局的全部文字 */
   private page() {
     const s = this.sim, q = s.stats, pain = Object.entries(s.toll).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${Math.round(n)}`).join('、') || '沒有';
-    return [`== 蜘蛛車森林紀錄${s.heist ? '，第二章試玩' : ''} ==`, this.head, `${s.chapter.place} ${String(s.world.seed).padStart(4, '0')}，玩了 ${clock(s.time)}，${s.phase === 'won' || s.heist?.state === 'home' ? '過關' : s.phase === 'dead' ? '車壞了' : '還沒過關'}，車壞 ${s.deaths} 次，打倒 ${q.kill} 個，帶材料回家 ${s.outings} 趟`,
+    return [`== 魔法世界與機械堡壘紀錄${s.heist ? '，村莊試玩' : ''} ==`, this.head, `${s.heist ? s.world.size > 1 ? '大' : '小' : ''}${s.chapter.place} ${String(s.world.seed).padStart(4, '0')}，玩了 ${clock(s.time)}，${s.phase === 'won' || s.heist?.state === 'home' ? '過關' : s.phase === 'dead' ? '車壞了' : '還沒過關'}，車壞 ${s.deaths} 次，打倒 ${q.kill} 個，帶材料回家 ${s.outings} 趟`,
       `接招 ${q.counter}、射回 ${q.reflect}（金色 ${q.perfect}）、衝撞 ${q.ram}（充能 ${q.power}）、偷襲 ${q.sneak}、打斷 ${q.interrupt}、甩掉大巫師 ${q.escape}`, `受傷來源：${pain}`, `能用的升級：${[...s.modules].map(id => node(id).name).join('、') || '沒有'}${s.broken.size ? `；受損：${[...s.broken].map(id => node(id).name).join('、')}` : ''}`,
       C.raid.on ? `來襲：${s.raid.record.map((r, i) => `第 ${i + 1} 次${END[r.outcome]}、少 ${r.lost} 份`).join('；') || '沒有'}（引來的動靜門檻 ${C.raid.loud}）` : '來襲：這一版關閉', '--', ...this.lines].join('\n');
   }
