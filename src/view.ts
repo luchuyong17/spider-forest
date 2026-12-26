@@ -457,7 +457,10 @@ export class View {
       else if (e.t === 'raidSaved') f.add(e.x, y + 1, e.z, 0xffd24a, { n: 60, speed: 7, up: 8, g: 7, life: 1.2, size: 0.22, spread: 1.5 });
       else if (e.t === 'raidEnd') { if (e.outcome !== 'fell') { this.shake = 0.5; for (const [i, col] of [0xffd24a, 0x7ff6ff, 0xffa04a, 0xfff0b0].entries()) f.add(home.x + (i % 2 ? 6 : -6), ground(home.x, home.z) + 5, home.z + (i < 2 ? -5 : 5), col, { n: 60, speed: 9, up: 11, g: 9, life: 1.8, size: 0.24, spread: 1 }); } }
       else if (e.t === 'home') for (const [n, el] of materials.entries()) for (let k = 0; k < Math.min(4, e.got[el]); k++) f.add(e.x, y + 2 + n * 0.3, e.z, matColor(el), { n: 16, speed: 5, up: 5, g: 6, life: 1, size: 0.18, spread: 2 });
-      else if (e.t === 'charge') f.add(c.x, y + 1, c.z, 0xd9a8ff, { n: 40, speed: 7, up: 4, life: 0.5, size: 0.14 });
+      else if (e.t === 'charge') { // 有集電塔：電從四周收進塔頂。沒有：電在車身上亂竄，一直漏火花
+        if (!e.stored) { this.leak = 1.3; f.add(c.x, y + 1, c.z, 0xffe9b8, { n: 70, speed: 11, up: 9, g: 17, life: 0.9, size: 0.24, spread: 2.6 }); this.shake = Math.max(this.shake, 0.3); }
+        else { this.leak = 0; const p = this.onCar(c, 0.95, 3.9, 1.2); for (let i = 0; i < 44; i++) { const a = i / 44 * 6.283, r = 3 + (i % 4) * 0.8; f.add(p.x + Math.cos(a) * r, p.y - 0.4 - (i % 3) * 0.4, p.z + Math.sin(a) * r, i % 3 ? 0xb48cff : 0x7ff6ff, { vx: -Math.cos(a) * r * 2.6, vz: -Math.sin(a) * r * 2.6, up: 1, life: 0.38, size: 0.3 }); } this.soak = 0.7; }
+      }
       else if (e.t === 'rattle') f.add(e.x, y + 1.6, e.z, 0xffd36b, { n: 2 + e.n, speed: 4, up: 3, g: 10, life: 0.35, size: 0.11, spread: 1.6 });
       else if (e.t === 'install') f.add(e.x, y + 1.6, e.z, 0xffd36b, { n: 34, speed: 5, up: 4, g: 8, life: 0.6, size: 0.14, spread: 1.4 });
       else if (e.t === 'omen') { const a = Math.atan2(e.x - c.x, e.z - c.z); this.flock = { t: 0, x: c.x + Math.sin(a) * 17, z: c.z + Math.cos(a) * 17, a: Math.atan2(-(c.x - e.x), -(c.z - e.z)) }; this.shake = 0.2; }
@@ -472,6 +475,7 @@ export class View {
       else if (e.t === 'cannon') { this.shake = 0.9; f.add(e.x + dirX(c.aim) * 3.5, y + 0.8, e.z + dirZ(c.aim) * 3.5, 0xffe27a, { n: 50, speed: 14, up: 3, life: 0.5, size: 0.3 }); } else if (e.t === 'catchMark') { this.shake = 0.3; f.add(e.x, y, e.z, 0x7ff6ff, { n: 40, speed: 9, up: 5, life: 0.5, size: 0.22, spread: 3 }); }
       else if (e.t === 'steam') f.add(e.x, y, e.z, 0xe8f6f4, { n: 60, speed: 12, up: 3, life: 0.9, size: 0.5 }); else if (e.t === 'decoyPop') f.add(e.x, y, e.z, 0x4fdfff, { n: 60, speed: 9, up: 4, life: 0.6, size: 0.2, spread: 2 }); else if (e.t === 'jump') f.add(e.x, y - 1, e.z, 0x8a7a5c, { n: 30, speed: 6, up: 3, life: 0.6, size: 0.35, spread: 1.6 });
       else if (e.t === 'knock') { f.add(e.x, y + 0.6, e.z, 0xffd36b, { n: 3 + Math.round(e.loud * 9), speed: 4 + e.loud * 4, up: 4, g: 11, life: 0.4, size: 0.12, spread: 1 }); this.shake = Math.max(this.shake, 0.06 + e.loud * 0.12); }
+      else if (e.t === 'rouse') { const ox = -Math.sin(e.face), oz = -Math.cos(e.face); f.add(e.x, y + 1.4, e.z, 0xffb45a, { vx: ox * 3, vz: oz * 3, n: 26, speed: 2.5, up: 1.5, g: 3, life: 0.7, size: 0.16, spread: 0.9 }); f.add(e.x, y + 0.4, e.z, 0x8a7a66, { vx: ox * 2, vz: oz * 2, n: 14, speed: 2, up: 1, g: 1, life: 0.9, size: 0.3, spread: 0.8 }); }
       else if (e.t === 'stolen' || e.t === 'regain') { f.add(e.x, y + 1, e.z, 0x7ff6ff, { n: 50, speed: 8, up: 6, g: 6, life: 0.8, size: 0.18, spread: 1.4 }); this.shake = 0.3; }
       else if (e.t === 'pulse') f.add(e.x, y + 1.6, e.z, 0xff5a24, { n: 26, speed: 9, up: 2, life: 0.6, size: 0.16 });
       else if (e.t === 'cooled') f.add(e.x, y + 1.6, e.z, 0xffc34d, { n: 40, speed: 5, up: 4, g: 5, life: 0.9, size: 0.16, spread: 1.4 });
@@ -479,6 +483,22 @@ export class View {
       else if (e.t === 'fitted') { this.shake = 0.4; for (const col of [0x7ff6ff, 0xffd24a]) f.add(e.x, y + 1.5, e.z, col, { n: 70, speed: 8, up: 9, g: 7, life: 1.3, size: 0.2, spread: 2 }); }
       else if (e.t === 'respawn') { this.focus.set(c.x, ground(c.x, c.z), c.z); }
     }
+  }
+  private leak = 0; private soak = 0; private nextArc = 0; // 漏電還剩幾秒；集電塔吸完電還亮幾秒
+  /** 車上一點在世界的位置。x 往右、z 往車尾 */
+  private onCar(c: { x: number; z: number; yaw: number }, x: number, y: number, z: number) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return new T.Vector3(c.x + x * k + z * s, ground(c.x, c.z) + y, c.z - x * s + z * k); }
+  /** 接下閃電之後車身的樣子：沒有集電塔就到處跳電弧、掉火花，有集電塔只有塔頂安靜地亮一下 */
+  private crackle(c: { x: number; z: number; yaw: number }, dt: number, shine: (x: number, y: number, z: number, c: number, p: number) => void) {
+    if (this.soak > 0) { this.soak -= dt; const p = this.onCar(c, 0.95, 3.9, 1.2); shine(p.x, p.y, p.z, 0x7ff6ff, 160 * Math.max(0, this.soak)); }
+    if (this.leak <= 0) return; this.leak -= dt; const r = Math.random; if (r() < 0.6) shine(c.x, ground(c.x, c.z) + 5, c.z, 0xc9a0ff, 130); if ((this.nextArc -= dt) > 0) return; this.nextArc = 0.05 + r() * 0.07 + (1.3 - this.leak) * 0.06; // 越來越稀疏
+    const side = r() < 0.5 ? -1 : 1, a = this.onCar(c, side * r() * 1.4, 3 + r() * 1.2, -2.6 + r() * 5.4), b = this.onCar(c, side * (2.6 + r() * 1.8), 0.3 + r() * 1.4, -3.8 + r() * 7.6), g = this.pool.get('arc')?.pop() ?? this.makeArc(); let from = a;
+    for (let i = 1; i <= 5; i++) { const to = a.clone().lerp(b, i / 5); if (i < 5) to.add(new T.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.9)); for (const [n, w] of [[0, 0.11], [1, 0.5]]) { const o = g.children[i * 2 - 2 + n]; o.scale.set(w, w, from.distanceTo(to)); o.position.copy(from).lerp(to, 0.5); o.lookAt(to); } from = to; }
+    g.children[10].position.copy(b); this.scene.add(g); this.beams.push({ o: g, t: 0.13 }); this.fx.add(b.x, b.y, b.z, r() < 0.5 ? 0xffd9a0 : 0xe0c4ff, { n: 10, speed: 6, up: 6, g: 15, life: 0.6, size: 0.2 });
+  }
+  /** 一條短電弧：五節，每節一根白芯和一層紫光，尾端一團光。用完收回來重複用 */
+  private makeArc() {
+    const g = new T.Group(), box = new T.BoxGeometry(1, 1, 1), hot = new T.MeshBasicMaterial({ color: 0xf3e2ff }), dim = new T.MeshBasicMaterial({ color: 0xb46bff, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 5; i++) g.add(new T.Mesh(box, hot), new T.Mesh(box, dim)); g.add(this.glow(0xb46bff, 2.6)); g.userData.pool = 'arc'; return g;
   }
   private bolt(x: number, z: number, x2: number, z2: number) {
     const g = new T.Group(), n = 14, m = new T.MeshBasicMaterial({ color: 0xf3e2ff }), m2 = new T.MeshBasicMaterial({ color: 0xb46bff, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
@@ -604,7 +624,7 @@ export class View {
     for (const b of this.beams) if ((b.t -= dt) <= 0) this.drop(b.o); else b.o.visible = Math.random() < 0.8; this.beams = this.beams.filter(b => b.t > 0);
     for (const s of this.shafts) { s.rotation.y = Math.atan2(this.camera.position.x - s.position.x, this.camera.position.z - s.position.z) * 0.6; const near = Math.min(1, Math.max(0, Math.hypot(s.position.x - c.x, s.position.z - c.z) - 7) / 12); (s.material as T.MeshBasicMaterial).opacity = s.userData.o * (0.25 + 0.75 * near); } // 光束靠近車子時變淡，不擋視線
     this.fly.forEach((q, i) => { if (Math.hypot(q.x - c.x, q.z - c.z) > 34) { const w = Math.random() * 6.28, d = 6 + Math.random() * 27; q.x = c.x + Math.cos(w) * d; q.z = c.z + Math.sin(w) * d; this.flies.setColorAt(i, zoneColor(q.x, q.z, 'accent', COL).lerp(new T.Color(0xffc84a), 0.5)); this.flies.instanceColor!.needsUpdate = true; } const w = time * 0.5 + q.s, b = 0.05 + 0.09 * Math.max(0, Math.sin(time * 1.7 + q.s * 3)), x = q.x + Math.sin(w) * 1.6, z = q.z + Math.cos(w * 0.8) * 1.6; this.flies.setMatrixAt(i, M4.compose(P.set(x, ground(x, z) + 1.6 + Math.sin(w * 1.7) * 0.9, z), Q.identity(), S.set(b, b, b))); }); this.flies.instanceMatrix.needsUpdate = true;
-    f.update(dt, this.camera.quaternion);
+    this.crackle(c, dt, shine); f.update(dt, this.camera.quaternion);
     // 鏡面迷彩：先拍一張沒有車的畫面，車身再拿來當反射
     if (!paint) return; const each = this.all || this.every === 1, shadow = this.renderer.shadowMap; shadow.autoUpdate = each; if (!each) shadow.needsUpdate = this.tock++ % this.every === 0; const back = this.all ? this.reveal() : null;
     const r = this.renderer, size = r.getDrawingBufferSize(this.pixels), cloak = this.title ? 0 : c.disguise; if (cloak > 0.001) { this.behind.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2)); this.car.root.visible = false; const due = r.shadowMap.needsUpdate; r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false; r.setRenderTarget(this.behind); r.render(this.scene, this.camera); r.setRenderTarget(null); r.shadowMap.autoUpdate = each; r.shadowMap.needsUpdate = due; this.car.root.visible = true; }

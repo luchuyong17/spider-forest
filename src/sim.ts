@@ -5,6 +5,7 @@ import { before, core, CORE_BRANCHES, materials, node, none, tree, type Material
 import { Hunter } from './hunter';
 import { forest, type Chapter } from './chapter';
 import { Heist } from './heist';
+import { Searchlight } from './lamp';
 import { Raid, type Outcome, type Raider } from './raid';
 import { bandOf, ground, home, start, RADIUS, type Obstacle, type World } from './world';
 
@@ -24,6 +25,7 @@ export interface Mage {
   poke: number;                  // 這次唱咒已經吃了多少傷害，夠多就被打斷
   raid?: Raider;                 // 來襲領地的人才有
   castYaw: number; seen: { x: number; z: number }; unseen: number; side: number; moving: boolean;
+  mob?: boolean; hurry?: boolean; // 鐘響後從房子裡跑出來的人；還在趕去你最後的位置
   busy?: boolean;                // 大巫師要來時已經在跟你打：他在場也繼續打，沒有防護罩
   point?: boolean;               // 正用光束照著車，幫大巫師指路
 }
@@ -62,7 +64,8 @@ export type Ev =
   | { t: 'soakUp'; x: number; z: number } | { t: 'charge'; x: number; z: number; stored: boolean }
   | { t: 'bolt'; x: number; z: number; x2: number; z2: number }
   /** 偷東西：開始拆、敲一下（loud 是 0 到 1）、停手、拆下來了；敲鐘、封印閃一下、封印熄了；車壞掉時掉了、撿回來、裝好 */
-  | { t: 'work' | 'stolen' | 'bell' | 'pulse' | 'cooled' | 'partDrop' | 'regain' | 'fitted'; x: number; z: number } | { t: 'knock'; x: number; z: number; loud: number } | { t: 'workStop'; x: number; z: number; done: number }
+  | { t: 'rouse'; x: number; z: number; face: number }
+  | { t: 'work' | 'lit' | 'stolen' | 'bell' | 'pulse' | 'cooled' | 'partDrop' | 'regain' | 'fitted'; x: number; z: number } | { t: 'knock'; x: number; z: number; loud: number } | { t: 'workStop'; x: number; z: number; done: number }
   | { t: 'pickup'; x: number; z: number; kind: Material | 'repair' | 'cell'; n: number };
 
 const TAU = Math.PI * 2;
@@ -122,7 +125,7 @@ export class Sim {
   dim = 0; // 車燈暗掉多少：壓低車身時慢慢變成 1
   time = 0; gateOpen = false; deaths = 0;
   stats = { reflect: 0, perfect: 0, smash: 0, wind: 0, charge: 0, interrupt: 0, sneak: 0, kill: 0, escape: 0, ram: 0, counter: 0, power: 0, trips: 0, broke: 0 };
-  hunter: Hunter; raid: Raid; /** 這張地圖有東西可以偷才有 */ heist: Heist | null;
+  hunter: Hunter; raid: Raid; /** 這張地圖有東西可以偷才有 */ heist: Heist | null; /** 高塔上的燈，一座塔一盞 */ lamps: Searchlight[];
   /** 開局時的全部掩體。world.obstacles 是現在還站著的 */
   readonly cover: Obstacle[];
   private nextId = 1;
@@ -132,11 +135,12 @@ export class Sim {
   constructor(random: () => number = Math.random, seed = 0, readonly chapter: Chapter = forest) {
     this.world = chapter.map(seed); this.rnd = random; this.cover = [...this.world.obstacles]; this.hunter = new Hunter(this, random); this.raid = new Raid(this, random);
     this.mages = this.world.spawns.map(s => this.freshMage(s.el, s.group, s.ambush ?? 0, { x: s.x, z: s.z, face: s.face, route: s.route }, s.level));
-    this.heist = this.world.prize && chapter.loot ? new Heist(this, this.world.prize, chapter.loot) : null; for (const id of chapter.gear) this.fit(id);
+    this.heist = this.world.prize && chapter.loot ? new Heist(this, this.world.prize, chapter.loot) : null; this.lamps = this.world.lamps.map(p => new Searchlight(this, p)); for (const id of chapter.gear) this.fit(id);
   }
   private freshMage(el: Element, group: number, ambush: number, post: Mage['home'], level: Mage['level']): Mage {
     return { id: this.nextId++, el, group, ambush, home: post, level, shield: level > 1, x: post.x, z: post.z, yaw: post.face, hp: level > 1 ? C.shield.hp : C.mage.hp, state: ambush ? 'hidden' : 'patrol', sense: 0, t: 0, wander: { x: post.x, z: post.z }, cast: 0, rest: 1, poke: 0, caught: false, push: { x: 0, z: 0 }, castYaw: 0, seen: { x: 0, z: 0 }, unseen: 0, trail: { x: 0, z: 0 }, look: 0, dodge: 0, side: this.rnd() < 0.5 ? -1 : 1, moving: false, leg: 0 };
   }
+  get random() { return this.rnd; }
   recruit(el: Element, group: number, post: Mage['home'], level: Mage['level']) { return this.freshMage(el, group, 0, post, level); }
   /** 做到底的分支有幾條。滿 CORE_BRANCHES 條才能做破咒核心 */
   get branches() { return tree.filter(b => b.nodes.every(n => this.owns(n.id))).length; }
@@ -201,11 +205,13 @@ export class Sim {
   }
   /** 壓低時能隔著掩體感應到附近的魔法師 */
   senses(m: Mage) { return this.car.crouch && m.state !== 'dead' && m.state !== 'hidden' && Math.hypot(m.x - this.car.x, m.z - this.car.z) < C.stealth.scan; }
+  /** 村莊裡的看守走到聲音那裡才開始算搜索的時間，所以引得開。森林裡從聽到就開始算 */
+  trip(m: Mage, to: { x: number; z: number }) { return this.heist ? Math.hypot(m.x - to.x, m.z - to.z) / C.chase.search : 0; }
   /** 發出聲音：附近還沒發現你的魔法師會走過來查看 */
   noise(range: number) {
     const c = this.car; if (this.raid.on) return; this.hunter.hear(c.x, c.z, range * C.hunter.ears); // 領地打起來時，森林裡其他人不會來湊熱鬧
     for (const m of this.mages) if ((m.state === 'patrol' || m.state === 'search') && Math.hypot(m.x - c.x, m.z - c.z) < range) {
-      if (m.state === 'patrol') this.events.push({ t: 'hear', x: m.x, z: m.z, el: m.el }); m.state = 'search'; m.t = C.stealth.searchTime; m.look = 0; m.seen = { x: c.x, z: c.z };
+      if (m.state === 'patrol') this.events.push({ t: 'hear', x: m.x, z: m.z, el: m.el }); m.state = 'search'; m.t = C.stealth.searchTime + this.trip(m, c); m.look = 0; m.seen = { x: c.x, z: c.z };
     }
   }
   /** 玩家看不看得到這個點：在可視範圍內，而且中間沒有掩體 */
@@ -246,7 +252,7 @@ export class Sim {
     const awake = this.mages.filter(m => m.state === 'alert' || m.state === 'search'); const hunted = this.hunter.sees(); this.car.hidden = !hunted && !awake.some(m => this.sees(m)); this.watched = (hunted && this.hunter.state === 'hunt') || awake.some(m => m.state === 'alert' && this.sees(m) && !this.blends(m)); // 迷彩展開後，離得夠遠的人就算望過來也認不出你
     this.stepCar(dt, i); this.stepRam(); this.stepTools(dt, i); this.stepPickups(); this.stepHome(dt);
     this.raid.step(dt); for (const m of this.mages) this.stepMage(m, dt);
-    this.hunter.step(dt); this.stepShots(dt); if (this.phase === 'play') this.heist?.step(dt);
+    this.hunter.step(dt); this.stepShots(dt); if (this.phase === 'play') { this.heist?.step(dt); for (const l of this.lamps) l.step(dt); }
     // 決戰：帶著破咒核心開到石門前，大巫師會來守門。打倒他，石門就開
     const H = this.hunter, G = this.world.gate; if (this.modules.has('core') && H.state === 'away' && !this.raid.on && Math.hypot(this.car.x - G.x, this.car.z - G.z) < C.boss.gate) { H.summon(this.car.x, this.car.z, true); this.events.push({ t: 'duel', x: G.x, z: G.z }); }
     // 頭目倒了，其他魔法師也都散了
@@ -377,6 +383,7 @@ export class Sim {
   /** 準星在機槍射得到的範圍裡嗎 */
   inArc(aim: number) { return Math.abs(wrap(aim - this.car.yaw)) <= C.gun.arc; }
   /** 機槍實際射的方向。準星超出範圍就往最近的邊界射 */
+  /** 第一座塔的燈 */ get lamp(): Searchlight | null { return this.lamps[0] ?? null; } /** 被塔燈照到幾次，全部的塔加起來 */ get lampTimes() { return this.lamps.reduce((n, l) => n + l.times, 0); }
   gunAim(aim: number, max = 0) { const yaw = this.car.yaw, cut = (a: number) => wrap(yaw + clamp(wrap(a - yaw), -C.gun.arc, C.gun.arc)); return cut(this.assist(cut(aim), max)); }
   assist(aim: number, max: number) {
     let best = max, out = aim;
@@ -467,8 +474,8 @@ export class Sim {
       m.t -= dt;
       if (m.state === 'search') {
         const K = C.chase; if (Math.hypot(m.x - m.home.x, m.z - m.home.z) > K.leash) m.t = 0; // 追太遠了，回崗位
-        if (Math.hypot(m.seen.x - m.x, m.seen.z - m.z) > 2 && m.look <= 0) this.walk(m, m.seen.x, m.seen.z, K.search, dt);
-        else if (m.look <= 0) m.look = 1.4; // 到了先左右張望，再去附近下一個地方找
+        if (Math.hypot(m.seen.x - m.x, m.seen.z - m.z) > 2 && m.look <= 0) this.walk(m, m.seen.x, m.seen.z, m.hurry ? C.rouse.run : K.search, dt);
+        else if (m.look <= 0) { m.look = 1.4; m.hurry = false; } // 到了先左右張望，再去附近下一個地方找
         else { m.yaw += Math.sin(this.time * 2.6 + m.id) * dt * 2.4; if ((m.look -= dt) <= 0) { const a = this.rnd() * TAU, d = 4 + this.rnd() * K.roam; m.seen = { x: m.seen.x + Math.cos(a) * d, z: m.seen.z + Math.sin(a) * d }; const l = Math.hypot(m.seen.x, m.seen.z); if (l > RADIUS - 6) { m.seen.x *= (RADIUS - 6) / l; m.seen.z *= (RADIUS - 6) / l; } } }
         if (m.t <= 0) { m.state = 'patrol'; m.busy = false; m.wander = { ...m.home }; m.t = 4; }
       } else if (m.home.route) this.beat(m, m.home.route, dt);
@@ -535,7 +542,7 @@ export class Sim {
       if (this.free() && this.inCone(m.x, m.z, 99, C.net.halfAngle)) {
         this.occupy();
         const stored = this.modules.has('coil');
-        if (stored) { c.overload = C.gun.overloadTime; this.stats.charge++; } else { c.heat = Math.min(95, c.heat + 40); this.hurt(sp.damage * 0.3, '接下的閃電'); }
+        this.stats.charge++; if (stored) c.overload = C.gun.overloadTime; else { c.heat = Math.min(95, c.heat + 40); this.hurt(sp.damage * 0.3, '接下的閃電'); }
         this.events.push({ t: 'charge', x: c.x, z: c.z, stored }); if (this.phase === 'play') this.countered('bolt', stored ? C.energy.lightning : undefined);
       } else if (c.dash <= 0) { this.hurt(sp.damage, '閃電'); this.events.push({ t: 'hurt', x: c.x, z: c.z }); }
     }
@@ -663,7 +670,7 @@ export class Sim {
   respawn() {
     const c = this.car; Object.assign(c, { x: start.x, z: start.z, yaw: 0, disguise: 0, vx: 0, vz: 0, v: 0, steer: 0, twist: 0, kx: 0, kz: 0, hp: C.car.hp, energy: Math.max(60, c.energy), heat: 0, overheated: 0, soaked: 0, boost: 0, charged: 0, spinning: 0, net: false, thrust: C.car.dashCharges });
     this.hunter.dismiss(); this.shots = []; this.fogs = []; this.decoy = null; this.orb = this.gust = null; Object.assign(c, { cells: 0, steam: false, lift: 0, busy: 0, busy2: 0 }); this.phase = 'play'; this.docked = true;
-    this.mages = this.mages.filter(m => !m.raid).map(m => m.state === 'dead' ? m : this.freshMage(m.el, m.group, m.ambush, m.home, m.level));
+    this.mages = this.mages.filter(m => !m.raid && !m.mob).map(m => m.state === 'dead' ? m : this.freshMage(m.el, m.group, m.ambush, m.home, m.level));
     this.events.push({ t: 'respawn', x: c.x, z: c.z });
   }
   /** 最急的威脅，給介面提示用 */

@@ -71,7 +71,7 @@ function boot() {
 
   // ---------- 遊玩紀錄 ----------
   const browser = /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome|CriOS/.test(navigator.userAgent) ? 'Chrome' : /Firefox|FxiOS/.test(navigator.userAgent) ? 'Firefox' : 'Safari';
-  const VERSION = chapter === village ? '第二章試玩第一版' : '第三十八版'; // 每次改版都要改這裡，遊玩紀錄會用到
+  const VERSION = chapter === village ? '村莊試玩第六版' : '第四十二版'; // 每次改版都要改這裡，遊玩紀錄會用到
   const log = new Log(), about = (kind = '一般') => `${VERSION}，${new Date().toLocaleString('zh-TW', { hour12: false })}，${kind}開局，${phone ? '手機或平板' : '電腦'}，${browser}，${view.real ? '寫實版' : '像素版'}，開車方式：${ways[drive()].name}`;
   const copied = (b: HTMLElement, ok: boolean) => { const was = b.dataset.name ??= b.textContent!; b.textContent = ok ? '已複製，可以貼上了' : '請手動複製'; setTimeout(() => { b.textContent = was; }, 2500); };
   /** 先用瀏覽器的複製功能；被擋住就換舊的方法；都不行就把文字攤開讓人自己複製 */
@@ -91,7 +91,7 @@ function boot() {
     const fresh = seed !== sim.world.seed; if (fresh) { $('load').textContent = `正在長出${chapter.place}`; $('load').hidden = false; }
     const go = () => { sim = new Sim(Math.random, seed, chapter); caught = 0; log.start(sim, about(kind)); sim.paint = saved.paint ?? 1; view.reset(sim); label(); $('load').hidden = true; then(); }; if (fresh) setTimeout(go, 60); else go();
   };
-  const seedBox = $<HTMLInputElement>('seed'), label = () => { const n = String(sim.world.seed).padStart(4, '0'); seedBox.value = n; document.querySelectorAll('.seed-now').forEach(e => { e.textContent = n; }); }; label();
+  const seedBox = $<HTMLInputElement>('seed'), label = () => { const n = String(sim.world.seed).padStart(4, '0'); seedBox.value = n; $('town-size').textContent = sim.heist ? sim.world.size > 1 ? '這座是大村莊，兩座塔' : '這座是小村莊，一座塔' : ''; document.querySelectorAll('.seed-now').forEach(e => { e.textContent = n; }); }; label();
   const typed = () => { const n = parseInt(seedBox.value, 10); return Number.isFinite(n) ? Math.abs(n) % SEEDS : sim.world.seed; }, stay = () => { show('title'); $('go').focus(); };
   $('seed-form').addEventListener('submit', e => { e.preventDefault(); begin(typed(), stay); }); $('reroll').addEventListener('click', () => begin(roll(), stay));
   $('go').addEventListener('click', () => { if (typed() === sim.world.seed) { if (sim.time < 1) log.start(sim, about()); play(); } else begin(typed(), play); }); $('resume').addEventListener('click', play); $('ride').addEventListener('click', play); $('retry').addEventListener('click', () => { sim.respawn(); play(); });
@@ -99,15 +99,15 @@ function boot() {
   for (const id of ['same', 'same2']) $(id).addEventListener('click', () => begin(sim.world.seed, play));
 
   // ---------- 領地的工作台 ----------
-  const chip = (el: Material, n: number, lack = false) => { const d = document.createElement('span'); d.className = lack ? 'chip lack' : 'chip'; d.style.setProperty('--c', css(matColor(el))); const b = document.createElement('b'), t = document.createElement('i'); b.textContent = matSign(el); t.textContent = `${materialName[el]} ${n}`; d.append(b, t); return d; };
-  const chips = (c: Cost) => materials.filter(el => c[el]).map(el => chip(el, c[el]!, sim.store[el] < c[el]!));
+  const chip = (el: Material, n: number | string, lack = false) => { const d = document.createElement('span'); d.className = lack ? 'chip lack' : 'chip'; d.style.setProperty('--c', css(matColor(el))); const b = document.createElement('b'), t = document.createElement('i'); b.textContent = matSign(el); t.textContent = typeof n === 'string' ? `${materialName[el]}（${n}）` : `${materialName[el]} ${n}`; d.append(b, t); return d; };
+  const chips = (c: Cost) => materials.filter(el => c[el]).map(el => chip(el, `${sim.store[el]}/${c[el]}`, sim.store[el] < c[el]!));
   const add = (to: HTMLElement, tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = say2(text); e.className = cls; to.append(e); return e; };
   /** 畫出科技樹。按下去就做，做好的當場顯示新能力 */
   function workshop(note = '', fresh = '') {
     $('shop-store').replaceChildren(...materials.map(el => { const d = chip(el, sim.store[el]); d.classList.toggle('none', !sim.store[el]); return d; })); $('shop-note').textContent = say2(note);
     const card = (n: typeof core) => {
       const st = sim.status(n.id), k = document.createElement('button'); k.className = `node ${st}${n.id === fresh ? ' fresh' : ''}`; k.disabled = st !== 'ok' && !(st === 'broken' && sim.spare); k.dataset.id = n.id; add(k, 'b', n.name); add(k, 'span', n.text); const foot = document.createElement('div');
-      if (st === 'done') add(foot, 'em', '已裝上'); else if (st === 'broken') { const el = sim.spare; if (el) foot.append(chip(el, 1)); add(foot, 'em', el ? '受損了，按下修好' : '受損了，修理要 1 份普通材料'); } else { foot.append(...chips(n.cost)); add(foot, 'em', st === 'ok' ? '按下製作' : st === 'short' ? '材料不夠' : n === core ? `先把任兩條分支做到底（${sim.branches}／${CORE_BRANCHES}）` : `先做${before(n.id)!.name}`); } k.append(foot);
+      if (st === 'done') add(foot, 'em', '已裝上'); else if (st === 'broken') { const el = sim.spare; if (el) foot.append(chip(el, `${sim.store[el]}/1`)); add(foot, 'em', el ? '受損了，按下修好' : '受損了，修理要 1 份普通材料'); } else { foot.append(...chips(n.cost)); add(foot, 'em', st === 'ok' ? '按下製作' : st === 'short' ? '材料不夠' : n === core ? `先把任兩條分支做到底（${sim.branches}／${CORE_BRANCHES}）` : `先做${before(n.id)!.name}`); } k.append(foot);
       k.addEventListener('click', () => { if (sim.build(n.id)) { const evs = sim.events; sim.events = []; view.play(evs, sim); snd.react(evs); log.step(evs, 0, 0); workshop(`${n.name}${st === 'broken' ? '修好了' : '裝好了'}。${n.text}`, n.id); ($('shop').querySelector<HTMLElement>('.ok') ?? $('leave')).focus(); } }); return k;
     };
     $('shop-tree').replaceChildren(...tree.map(b => { const col = document.createElement('section'); add(col, 'h3', b.name); add(col, 'p', b.note); col.append(...b.nodes.map(card)); return col; })); $('shop-core').replaceChildren(card(core));
@@ -182,7 +182,8 @@ function boot() {
       else if (e.t === 'spot') caught++;
       else if (e.t === 'work') tip('work', true, '拆越久越大聲，壓低就停手躲好');
       else if (e.t === 'stolen') { float(e.x, e.z, '到手', '#7ff6ff', true); }
-      else if (e.t === 'bell') say('鐘響了', '箱子的封印亮著，領地也藏不住你', 4500);
+      else if (e.t === 'lit') tip('lamp', true, '燈光照得穿迷彩，躲到房子或牆後面');
+      else if (e.t === 'bell') say('鐘響了，整個村子都醒了', '別戀戰，快走。封印亮著，領地也藏不住你', 4500);
       else if (e.t === 'cooled') tip('cooled', true, '封印熄了，甩掉他就能回領地');
       else if (e.t === 'fitted') setTimeout(() => { if (sim.heist?.state === 'home') booty(); }, 1500);
       else if (e.t === 'spill') spilt = e.n;
@@ -205,7 +206,7 @@ function boot() {
   /** 一排排的成績 */
   const score = (id: string, rows: [string, string][]) => $(id).replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
   /** 把藍圖帶回領地：裝好了，告訴他多了什麼能力，開出去就能用 */
-  const booty = () => { const J = sim.heist!, up = node(J.loot); $('loot-name').textContent = `${up.name}裝好了`; $('loot-text').textContent = say2(up.text); score('loot-score', [['用時', `${Math.floor(sim.time / 60)} 分 ${Math.floor(sim.time % 60)} 秒`], ['拆箱', `動手 ${J.tries} 次`], ['被發現', `${caught} 次`], ['被追', `${Math.round(J.chased)} 秒`], ['車體全毀', `${sim.deaths} 次`]]); show('loot'); $('ride').focus(); };
+  const booty = () => { const J = sim.heist!, up = node(J.loot); $('loot-name').textContent = `${up.name}裝好了`; $('loot-text').textContent = say2(up.text); score('loot-score', [['用時', `${Math.floor(sim.time / 60)} 分 ${Math.floor(sim.time % 60)} 秒`], ['拆箱', `動手 ${J.tries} 次`], ['被發現', `${caught} 次`], ['被燈照到', `${sim.lampTimes} 次`], ['被追', `${Math.round(J.chased)} 秒`], ['車體全毀', `${sim.deaths} 次`]]); show('loot'); $('ride').focus(); };
   let wasGold = false, wasRock = false;
   /** 教學：每一種這輩子只出現一次，換一局也不會再出現；畫面上已經有別的文字時先等等 */
   const tip = (id: string, when: boolean, text: string) => { saved.tips ??= []; if (!when || saved.tips.includes(id) || !$('say').hidden || !$('warn').hidden) return; saved.tips.push(id); save(); say(text, '', 4500); fresh = { id, at: performance.now() }; };

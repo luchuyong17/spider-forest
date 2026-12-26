@@ -2,6 +2,7 @@
  *  箱子裡是一張升級的藍圖（loot），帶回領地就直接裝上。
  *  站著才會拆，壓低就是停手躲好，所以不用新按鍵。數值在 config.ts 的 heist。 */
 import { config as C } from './config';
+import { Rouse } from './rouse';
 import type { Goal } from './radar';
 import { wrap, yawTo, type Sim } from './sim';
 import { node, type Upgrade } from './tree';
@@ -19,21 +20,24 @@ export class Heist {
   heat = 0;                      // 封印還要亮幾秒。這段時間大巫師一直知道你在哪附近，領地也藏不住你
   since = 0;                     // 得手後過了幾秒
   tries = 0; chased = 0;         // 給紀錄用：動手幾次、被追了幾秒
+  readonly rouse: Rouse;
   private beat = 0; private knock = 0;
   readonly spot: { x: number; z: number };
-  constructor(private sim: Sim, at: { x: number; z: number }, readonly loot: Upgrade) { this.spot = { ...at }; this.x = at.x; this.z = at.z; }
+  constructor(private sim: Sim, at: { x: number; z: number }, readonly loot: Upgrade) { this.spot = { ...at }; this.x = at.x; this.z = at.z; this.rouse = new Rouse(sim, sim.random); }
+  /** 現在有多吵，0 到 1。前幾秒幾乎沒聲音，所以分幾次拆就不會引來看守 */
+  get rough() { const H = C.heist; return Math.max(0, Math.min(1, (this.strain - H.still) / H.grow)); }
   /** 現在拆的聲音傳多遠 */
-  get loud() { const H = C.heist; return H.quiet + (H.noise - H.quiet) * Math.min(1, this.strain / H.grow); }
+  get loud() { const H = C.heist; return H.quiet + (H.noise - H.quiet) * this.rough; }
   /** 有人正在打你：箱子的封印鎖住，拆不動。要先甩掉或打倒他，所以不能硬衝進去拆 */
   get locked() { const s = this.sim; return s.hunter.state === 'hunt' || s.mages.some(m => m.state === 'alert' && Math.hypot(m.x - this.x, m.z - this.z) < C.heist.lock); }
   get near() { const c = this.sim.car; return Math.hypot(c.x - this.x, c.z - this.z) < C.heist.reach; }
 
   step(dt: number) {
-    const s = this.sim, c = s.car, H = C.heist, was = this.working; this.working = this.state === 'set' && this.near && !this.locked && Math.abs(c.v) < 1 && !c.crouch && !c.net && c.dash <= 0;
+    const s = this.sim, c = s.car, H = C.heist, was = this.working; this.rouse.step(dt, this.state === 'car' && this.heat > 0); this.working = this.state === 'set' && this.near && !this.locked && Math.abs(c.v) < 1 && !c.crouch && !c.net && c.dash <= 0;
     if (this.state === 'set') {
       if (!this.working) { this.strain = Math.max(0, this.strain - H.calm * dt); if (was) s.events.push({ t: 'workStop', x: this.x, z: this.z, done: this.done }); return; }
       if (!was) { this.tries++; this.knock = 0; s.events.push({ t: 'work', x: this.x, z: this.z }); }
-      this.strain += dt; this.done = Math.min(1, this.done + dt / H.time); s.hunter.add((H.stir[0] + (H.stir[1] - H.stir[0]) * Math.min(1, this.strain / H.grow)) * dt);
+      this.strain = Math.min(H.still + H.grow, this.strain + dt); this.done = Math.min(1, this.done + dt / H.time); s.hunter.add((H.stir[0] + (H.stir[1] - H.stir[0]) * this.rough) * dt);
       if ((this.knock -= dt) <= 0) { this.knock = 0.5; s.noise(this.loud); s.events.push({ t: 'knock', x: this.x, z: this.z, loud: this.loud / H.noise }); }
       if (this.done >= 1) { this.since = 0; this.take(); s.events.push({ t: 'stolen', x: this.x, z: this.z }); } return;
     }
@@ -61,7 +65,7 @@ export class Heist {
   private ring(heat: number) {
     const s = this.sim, c = s.car; this.bell = true; this.heat = heat; this.beat = C.heist.pulse; let n = 0;
     for (const m of s.mages) if (m.state === 'patrol' || m.state === 'search') { const to = n++ % 2 ? this.spot : c; m.state = 'search'; m.t = C.heist.search; m.look = 0; m.seen = { x: to.x, z: to.z }; }
-    s.events.push({ t: 'bell', x: this.spot.x, z: this.spot.z }); if (s.hunter.state === 'away') this.call(this.spot.x, this.spot.z); else s.hunter.hear(c.x, c.z, 999); s.hunter.hot = true;
+    this.rouse.start(heat === C.heist.again ? C.rouse.again : C.rouse.count); s.events.push({ t: 'bell', x: this.spot.x, z: this.spot.z }); if (s.hunter.state === 'away') this.call(this.spot.x, this.spot.z); else s.hunter.hear(c.x, c.z, 999); s.hunter.hot = true;
   }
   private call(x: number, z: number) { this.sim.hunter.summon(x, z); }
   /** 車壞掉：箱子掉在原地，回來就能撿 */
