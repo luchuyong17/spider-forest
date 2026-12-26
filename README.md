@@ -2,7 +2,7 @@
 
 **直接玩：** https://luchuyong17.github.io/spider-forest/ （電腦、手機都可以）
 
-目的：確認「你是被獵的那個人」好不好玩：打倒小魔法師拿材料，帶回領地換升級，路上要控制動靜，打不贏的大巫師來了就躲或逃。村莊留到之後。
+目的：確認「你是被獵的那個人」好不好玩：打倒小魔法師拿材料，帶回領地換升級，路上要控制動靜，打不贏的大巫師來了就躲或逃。村莊是第二章，還在試。
 
 大巫師的流程在 `src/hunter.ts` 開頭有說明。之後要加劇情點，在觸發的地方呼叫 `sim.hunter.summon(x, z)` 就會走同一套流程。調難度改 `config.ts` 的 `stir`（每件事多吵）和 `hunter`（速度、視距、找多久）。
 
@@ -28,7 +28,7 @@
 
 遊玩紀錄在 `src/log.ts`：把事件連同時間記成文字，存在瀏覽器裡，按「複製遊玩紀錄」取出。新增事件時，記得在那裡補一行。`npm run check raid` 會讓自動玩家用三種打法各守十次。
 
-小地圖在 `src/radar.ts`：形狀分種類、顏色只表示元素；`goal()` 決定現在要不要指路、指哪裡（一次一個，平常不指）。
+小地圖在 `src/radar.ts`：形狀分種類、顏色只表示元素；`goal()` 決定現在要不要指路、指哪裡（一次一個，平常不指）。沒有破咒核心時的提示文字集中在 `main.ts` 的 `need()` 和 `vain()`。
 
 科技樹在 `src/tree.ts`：每個升級的名字、說明、要什麼材料。任兩條分支做到底才能做破咒核心（`core`）。能力本身的效果寫在 `sim.ts`，搜尋 `modules.has('名字')`；數值在 `config.ts` 的 veil、decoy、steam、cannon、twin、silent、jump。決戰的血量和節奏在 `boss`。
 
@@ -40,6 +40,9 @@
 | `src/tree.ts` | 材料和科技樹 | 照抄成 Resource |
 | `src/sim.ts` | 遊戲規則，完全不碰畫面 | 翻成 GDScript。座標同樣是 -Z 朝前、Y 朝上 |
 | `src/hunter.ts` | 大巫師的規則：動靜、預兆、搜索、追殺、離開 | 翻成 GDScript |
+| `src/chapter.ts` | 每章一份設定：地圖、開局的升級、能偷什麼 | 改成資源檔 |
+| `src/village.ts` `src/heist.ts` | 第二章的村莊地圖；偷藍圖的規則 | 翻成 GDScript |
+| `src/town.ts` | 第二章的房子、藍圖箱、鐘樓 | 用 Godot 場景重做 |
 | `src/raid.ts` | 領地遇襲的規則：預兆、分組進攻、搬材料、結果 | 翻成 GDScript |
 | `src/car.ts`（含避震腿） `src/mage.ts` `src/textures.ts` | 用程式拼出的模型和像素貼圖 | 重做，或匯出成 glTF |
 | `src/view.ts` | 場景、鏡頭、特效（Three.js） | 用 Godot 場景重做 |
@@ -60,7 +63,7 @@
 
 ## 手機
 
-`src/touch.ts`：搖桿怎麼變成油門和方向盤（預設 `wheel` 以車頭為準；`steer` 以螢幕方向為準，鍵盤也共用）、自動瞄準誰（`aim`）、文字換成手機說法（`phrase`），以及按鈕本身（`Pad`）。規則仍只吃同一種 `Input`，所以電腦和手機玩的是同一套規則。唯一多的欄位是 `lead`：手機充能衝撞時自動對準。直拿時 `main.ts` 的 `fit` 把整個畫面轉 90 度。手機畫質在 `style.lite`。
+`src/touch.ts`：搖桿怎麼變成油門和方向盤（只有兩種：`wheel` 看車頭、可以原地旋轉，電腦預設；`steer` 看螢幕，手機預設。鍵盤用 `wheelKeys` 和 `keyStick`）、自動瞄準誰（`aim`）、文字換成手機說法（`phrase`），以及按鈕本身（`Pad`）。規則仍只吃同一種 `Input`，所以電腦和手機玩的是同一套規則。唯一多的欄位是 `lead`：手機充能衝撞時自動對準。直拿時 `main.ts` 的 `fit` 把整個畫面轉 90 度。手機畫質在 `style.lite`。
 
 ## 兩種畫面風格
 
@@ -79,6 +82,18 @@
 第三十二版：龍捲風掙脫後進度保留 `wind.keep` 秒，再抓就接著算；設成 0 就是原本的做法。
 
 第三十三版：偷襲變弱。`stealth.back` 是背後的範圍（正後方共 90 度），`backStun`、`ambushStun` 是背後和其他方向的暈眩秒數。
+
+第三十七版：操作簡化成看車頭、看螢幕兩種；擋到車的樹只有樹葉讓開，樹幹完全不隱藏。
+
+第三十八版：大巫師在場時，每一個正用聚光燈照著車的小魔法師，讓他看得遠一成（`config.ts` 的 `hunter.lit`，`hunter.ts` 的 `lit`）。只有第一章，由 `chapter.ts` 的 `lamps` 決定。
+
+## 第二章試玩「偷藍圖」
+
+還在試，`docs/` 的網頁目前只有第一章。
+
+和第一章共用同一份程式和 `public/index.html`，差別只在 `<body data-chapter>`。`npm run build` 時由 `src/pages.mjs` 自動產生 `public/village.html`，**不要手改 village.html**。
+
+流程：溜進村莊，停在箱子旁就會拆，越拆越大聲，壓低就停手 → 得手後鐘響，封印亮著時藏不住 → 撐到封印熄掉、甩掉大巫師 → 回領地裝上跳躍腿。有人在打你時箱子會鎖住。數值在 `config.ts` 的 `heist`，自動玩家用 `npm run check heist`（約三分鐘）。
 
 ## 更新給朋友玩的網頁
 `docs/` 裡是建置好的網頁，GitHub Pages 會把它放到上面的網址。改完遊戲後執行 `npm run pages` 重新產生，再把 `docs/` 一起上傳。不要直接改 `docs/` 裡的檔案。

@@ -47,8 +47,9 @@ const CLOAK = `
 const VARY = 'varying vec3 vWp; varying vec3 vMist; varying float vUp;\n';
 /** leaf：樹冠，整片讓開。keep：高度在這以下永遠畫出來（掩體的根部）。ground：地面，霧最濃 */
 /** mud：車子。越靠近地面泥巴越厚，也會用到鏡面數位迷彩 */
-/** edge：被切開的樹幹，切口描亮。flat：草和蕨，不分正反面 */
-export interface Look { edge?: boolean; flat?: boolean; leaf?: boolean; keep?: number; ground?: boolean; mud?: boolean }
+/** near：房子，只有真的擋到車子旁邊時才讓開 */
+/** trunk：樹幹，永遠留著，擋到車子也不讓開。flat：草和蕨，不分正反面 */
+export interface Look { trunk?: boolean; near?: boolean; flat?: boolean; leaf?: boolean; keep?: number; ground?: boolean; mud?: boolean }
 export function lit<M extends T.Material>(m: M, look: Look = {}) {
   const real = style.real, fine = real && look.ground && !look.flat, mud = real && look.mud;
   m.onBeforeCompile = s => {
@@ -73,11 +74,11 @@ export function lit<M extends T.Material>(m: M, look: Look = {}) {
     ` + s.fragmentShader.replace('void main() {', `void main() { float rim = 0.;
       ${look.leaf || look.keep ? `{ // 這個像素蓋住了地面哪一點？蓋到車子附近就讓開，但掩體的根部一定留著
         vec3 eye = uCamW[3].xyz, ray = vWp - eye; vec2 over = eye.xz + ray.xz * ((uCar.y - eye.y) / min(ray.y, -.01)) - uCar.xz;
-        float cut = uClear * smoothstep(25., 19., length(over)) ${look.leaf ? '' : `* smoothstep(${look.keep!.toFixed(1)}, ${(look.keep! * (real ? 1.18 : 1.55)).toFixed(1)}, vUp)`};
-        rim = ${look.leaf ? '0.' : `uClear * smoothstep(24., 18., length(over)) * smoothstep(${(look.keep! * 1.1).toFixed(1)}, ${(look.keep! * 1.45).toFixed(1)}, vUp) * ${look.edge ? '1.' : '.18'}`}; // 切口描亮邊
+        float cut = uClear * smoothstep(${look.near ? '11., 7.' : '25., 19.'}, length(over)) ${look.leaf ? '' : `* smoothstep(${look.keep!.toFixed(1)}, ${(look.keep! * (real ? 1.18 : 1.55)).toFixed(1)}, vUp)`};
+        rim = ${look.leaf ? '0.' : `uClear * smoothstep(${look.near ? '10.5, 6.5' : '24., 18.'}, length(over)) * smoothstep(${(look.keep! * 1.1).toFixed(1)}, ${(look.keep! * 1.45).toFixed(1)}, vUp) * .18`}; // 切口描亮邊
         ${real ? 'float dz = fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));' : 'vec2 g = mod(floor(gl_FragCoord.xy), 4.); float dz = fract((g.x * 4. + g.y * 7. + g.x * g.y * 3.) / 16.);'} if (cut > .02 && cut * 1.02 > dz) discard;
       }` : ''}`)
-      .replace('#include <normal_fragment_begin>', look.leaf || look.flat ? 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;' : '#include <normal_fragment_begin>')
+      .replace('#include <normal_fragment_begin>', (look.leaf && !look.near) || look.flat ? 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;' : '#include <normal_fragment_begin>')
       .replace('#include <map_fragment>', '#include <map_fragment>' + (fine ? `
         float dt = texture2D(uDetail, vWp.xz * .34).r * .6 + texture2D(uDetail, vWp.zx * .09 + .3).r * .4; diffuseColor.rgb *= .25 + dt * 1.6;
         // 泥土路上的積水：暗、平滑、會反光
@@ -89,7 +90,7 @@ export function lit<M extends T.Material>(m: M, look: Look = {}) {
           normal = normalize(normal - (viewMatrix * vec4(hx, 0., hz, 0.)).xyz * 1.1 * (1. - wet)); }` : ''))
       .replace('#include <opaque_fragment>', `
         ${real ? `outgoingLight = min(outgoingLight, vec3(${fine ? 'mix(.6, .2, wet)' : look.ground ? '.6' : '1.5'}));` : ''} float see = sight(), lum = dot(outgoingLight, vec3(.3, .55, .15));
-        vec3 shade = vMist * (lum * ${look.ground ? '2.1 + .035' : look.keep ? '2.4 + .03' : '1.15 + .006'}); // 看不到的地方：只剩霧色的明暗
+        vec3 shade = vMist * (lum * ${look.ground ? '2.1 + .035' : look.keep || look.trunk || look.near ? '2.4 + .03' : '1.15 + .006'}); // 看不到的地方：只剩霧色的明暗
         outgoingLight = mix(shade, outgoingLight * mix(vec3(1.), vMist * 2.6 + .25, .3) * 1.75, see) + vMist * rim * .9;
         // 谷底積霧，會慢慢飄
         float fogN = n2(vWp.xz * .11 + uTime * .12) * .65 + n2(vWp.xz * .31 - uTime * .17) * .35, low = smoothstep(1.6, -3.2, vWp.y);

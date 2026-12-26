@@ -6,7 +6,7 @@ import { dirX, dirZ, wrap, yawTo, type Sim } from './sim';
 import { home, RADIUS, type Obstacle } from './world';
 
 /** 毀不掉的東西 */
-const fixed = (o: Obstacle) => o.kind === 'cliff' || o.kind === 'base';
+const fixed = (o: Obstacle) => o.kind === 'cliff' || o.kind === 'base' || o.kind === 'house';
 
 export type HunterState = 'away' | 'omen' | 'search' | 'hunt' | 'stun' | 'leave' | 'dead';
 export class Hunter {
@@ -56,8 +56,10 @@ export class Hunter {
   }
   /** 玩家車壞掉後重來：他暫時離開 */
   dismiss() { if (this.state === 'dead') return; this.state = 'away'; this.hot = false; this.hp = C.boss.hp; this.duel = false; this.stir = 0; this.marks = []; this.grace = C.hunter.grace; this.sense = this.stagger = this.charge = this.volley = 0; }
-  /** 他的視距。和小魔法師一樣，壓低會變短；迷彩完全展開時要走到面前才看得到 */
-  sight() { const c = this.sim.car, H = C.hunter; return c.disguise >= 1 ? (H.spot + this.sim.clatter * C.carry.spot) * this.sim.veiled : H.sight * (c.crouch ? c.inFern ? 0.3 : 0.55 : 1); }
+  /** 小魔法師的聚光燈讓他看得多遠，1 是沒人照著車。躲開燈光就馬上變回 1 */
+  get lit() { return this.sim.chapter.lamps ? 1 + C.hunter.lit * this.sim.mages.filter(m => m.point && m.state === 'alert').length : 1; }
+  /** 他的視距。和小魔法師一樣，壓低會變短；迷彩完全展開時要走到面前才看得到。被聚光燈照著會變長 */
+  sight() { const c = this.sim.car, H = C.hunter; return this.lit * (c.disguise >= 1 ? (H.spot + this.sim.clatter * C.carry.spot) * this.sim.veiled : H.sight * (c.crouch ? c.inFern ? 0.3 : 0.55 : 1)); }
   sees() {
     const c = this.sim.car, H = C.hunter, d = Math.hypot(c.x - this.x, c.z - this.z); if (!this.here || this.sim.safe || this.sim.fooled(this.x, this.z) || d > this.sight()) return false;
     return (d < H.near * (c.crouch ? 0.6 : 1) || Math.abs(wrap(yawTo(c.x - this.x, c.z - this.z) - this.yaw)) < H.halfAngle) && this.sim.blockAt(this.x, this.z, c.x, c.z, c.crouch) === 1;
@@ -92,7 +94,7 @@ export class Hunter {
     const see = this.sees(), dx = c.x - this.x, dz = c.z - this.z, dist = Math.hypot(dx, dz);
     this.stagger = Math.max(0, this.stagger - 3 * dt);
     if (this.state === 'search') {
-      this.t += dt; if (see) { this.sense += dt * (0.7 + 2.2 * (1 - dist / H.sight)); this.yaw = this.turn(yawTo(dx, dz), dt * 1.5); if (this.sense >= 1) this.spot(); return; }
+      this.t += dt; if (see) { this.sense += dt * (0.7 + 2.2 * (1 - dist / (H.sight * this.lit))); this.yaw = this.turn(yawTo(dx, dz), dt * 1.5); if (this.sense >= 1) this.spot(); return; }
       this.sense = Math.max(0, this.sense - dt * 0.4);
       if (this.pause > 0) { this.pause -= dt; this.yaw += Math.sin(this.t * 1.7) * 1.7 * dt; if (this.pause <= 0) this.next(); }
       else if (this.walk(this.goal.x, this.goal.z, H.walk, dt)) { this.pause = 1.8; this.wreck(); }

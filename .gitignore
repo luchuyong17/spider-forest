@@ -1,3 +1,4 @@
 node_modules/
 # npm run build 或 npm run dev 會自動產生
 public/game.js
+public/village.html

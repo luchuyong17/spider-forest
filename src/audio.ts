@@ -64,6 +64,16 @@ export function react(evs: Ev[]) {
     case 'jump': hiss(500, 0.25, 0.7, 'bandpass'); tone(160, 420, 0.25, 0.25, 'triangle'); break;
     case 'rattle': { const f = 300 + Math.random() * 220, v = 0.15; tone(f, f * 0.8, 0.13, v, 'triangle'); tone(f * 1.9, f * 1.6, 0.06, v * 0.4, 'sine'); hiss(1000, 0.05, v * 1.6, 'bandpass'); break; } // 低沉的木箱和鐵塊互碰
     case 'install': hiss(2600, 0.07, 0.6, 'bandpass'); tone(190, 120, 0.12, 0.4, 'square'); hiss(2600, 0.07, 0.6, 'bandpass'); [523, 784].forEach((f, i) => tone(f, f, 0.2, 0.2, 'triangle', 0.15 + i * 0.09)); break;
+    // 偷藍圖箱：越拆越大聲
+    case 'knock': { const v = 0.12 + e.loud * 0.55, f = 420 + Math.random() * 160; tone(f, f * 0.7, 0.1, v, 'square'); tone(f * 2.7, f * 2.4, 0.16, v * 0.35, 'sine'); hiss(1800, 0.05, v * 1.6, 'bandpass'); break; }
+    case 'workStop': tone(260, 170, 0.12, 0.2, 'triangle'); break;
+    case 'stolen': hiss(900, 0.2, 1.1, 'bandpass'); tone(150, 70, 0.3, 0.6, 'square'); [392, 523, 784].forEach((f, i) => tone(f, f, 0.3, 0.22, 'triangle', 0.12 + i * 0.08)); break;
+    case 'regain': tone(150, 80, 0.2, 0.5, 'square'); [392, 523].forEach((f, i) => tone(f, f, 0.2, 0.2, 'triangle', 0.1 + i * 0.08)); break;
+    case 'bell': for (let i = 0; i < 7; i++) for (const [k, v] of [[1, 0.4], [2.02, 0.2], [2.76, 0.16], [5.4, 0.06]] as const) tone(392 * k, 390 * k, 1.5 / Math.sqrt(k), v, 'sine', i * 0.72); break; // 鐘樓
+    case 'pulse': tone(1180, 1180, 0.12, 0.2, 'sine'); tone(1180, 760, 0.35, 0.16, 'sine', 0.14); tone(66, 48, 0.4, 0.5, 'sine'); break;
+    case 'cooled': [880, 659, 440].forEach((f, i) => tone(f, f * 0.98, 0.3, 0.18, 'sine', i * 0.12)); break;
+    case 'partDrop': tone(140, 60, 0.3, 0.6, 'square'); hiss(700, 0.25, 0.9, 'bandpass'); break;
+    case 'fitted': hiss(2600, 0.07, 0.6, 'bandpass'); tone(190, 120, 0.12, 0.4, 'square'); [262, 392, 523, 659, 784].forEach((f, i) => { tone(f, f, 0.8, 0.22, 'triangle', 0.2 + i * 0.12); tone(f / 2, f / 2, 0.8, 0.12, 'sawtooth', 0.2 + i * 0.12); }); break;
     case 'raidOmen': for (const [i, f] of [147, 147, 196].entries()) { tone(f, f * 0.98, i === 2 ? 1.6 : 0.6, 0.5, 'sawtooth', i * 0.7); tone(f / 2, f / 2, i === 2 ? 1.6 : 0.6, 0.5, 'triangle', i * 0.7); } break; // 遠處的號角
     case 'raidNext': tone(147, 144, 0.9, 0.4, 'sawtooth'); tone(73, 72, 0.9, 0.4, 'triangle'); break;
     case 'raidGroup': for (let i = 0; i < 4; i++) tone(i % 2 ? 70 : 92, 40, 0.28, 0.8, 'sine', i * 0.2); break;

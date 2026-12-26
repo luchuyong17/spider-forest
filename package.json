@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && esbuild src/main.ts --bundle --format=esm --outfile=public/game.js",
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --format=esm --outfile=public/game.js && node src/pages.mjs",
     "dev": "esbuild src/main.ts --bundle --format=esm --outfile=public/game.js --servedir=public",
     "pages": "tsc --noEmit && esbuild src/main.ts --bundle --minify --format=esm --outfile=docs/game.js && node -e \"fs.copyFileSync('public/index.html', 'docs/index.html')\"",
     "check": "tsx src/check.ts"
